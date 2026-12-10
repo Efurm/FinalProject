@@ -1,4 +1,4 @@
-"""Data for the dashboard's Friends and Collaborative lists cards (PRD stories 44, 47-61)."""
+"""Data for the dashboard's Friends, Collaborative lists and Watch groups cards."""
 
 from core.permissions import can_see_activity
 from friends import selectors
@@ -52,3 +52,38 @@ def lists_card_context(user):
             "posters": [i.media_item for i in watchlist.items.select_related("media_item").order_by("-added_at")[:3]],
         })
     return {"list_cards": cards}
+
+
+def groups_card_context(user):
+    """The dashboard Watch groups card: pending invites, then each group with a headline (PRD 69-73)."""
+    from groups.grid import build_grid
+    from groups.models import GroupMembership
+    from groups.views import pending_invites
+
+    cards = []
+    for membership in GroupMembership.objects.filter(user=user).select_related("group").order_by("group__name"):
+        group = membership.group
+        grid = build_grid(group, user)
+        cards.append({
+            "group": group,
+            "role": membership.role,
+            "members": grid["columns"],
+            "headline": group_headline(grid),
+        })
+    invites = pending_invites(user)
+    return {"group_cards": cards, "group_invites": invites, "group_invite_count": invites.count()}
+
+
+def group_headline(grid):
+    """"Now: X — n of m watching" for the shared title most members are watching (PRD story 71),
+    or a count of shared titles when nobody is watching any."""
+    members = len(grid["columns"])
+    best, best_count = None, 0
+    for row in grid["rows"]:
+        watching = row["cells"].count("watching")
+        if watching > best_count:
+            best, best_count = row["item"], watching
+    if best is not None:
+        return f"Now: {best.title} — {best_count} of {members} watching"
+    titles = len(grid["rows"])
+    return f"{titles} title{'s' if titles != 1 else ''} on the shared list"

@@ -345,3 +345,16 @@ select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); ba
 .group-card h3 { font-size: 16px; }
 .tag.role-admin { color: #c9b8ff; }
 .tag.role-member { color: #9fd3ff; }
+
+/* --- Group page and member grid -------------------------------------------- */
+.grid-wrap { overflow-x: auto; }
+.ggrid { border-collapse: collapse; font-size: 12px; margin-top: 4px; min-width: 100%; }
+.ggrid th, .ggrid td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.ggrid th { color: var(--muted); font-weight: 600; font-size: 11px; }
+.ggrid th:first-child, .ggrid td.t { text-align: left; }
+.dot.none { border: 1px dashed var(--faint); width: 9px; height: 9px; }
+.legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+.legend span { display: flex; align-items: center; gap: 5px; }
+#groups-card h2 .push-right { margin-left: auto; }
+.group-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.group-list .list-card[open] { grid-column: span 2; }

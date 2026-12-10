@@ -784,3 +784,50 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **An overcomplicated test** (patching a related manager with `create=True` and an `__import__` trick) was replaced with a simple patch of `GroupInvite.objects.create`.
   - **Avatar order:** the avatars listed the admin last (`-role` sorts descending), fixed to `role`. My first `sed` edit for this put a comment before the closing parenthesis and broke the file. That was caught immediately (the tests didn't run), fixed, compiled, and the full suite rerun.
 - **Commit:** "Add watch groups, shared lists, and friend invites" (approved by the user)
+
+## Session 22: 2026-12-10: Phase 11, group page, member grid and membership management
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 11 of `IMPLEMENTATION_PLAN.md`: the group page, shared-list editing, the member-by-title grid with the privacy exception, leave, remove and delete, and the dashboard Watch groups card.
+- **Prompt:** `/implement phase 11 and update PROMPTS.md`. The user approved the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **The member grid** (`groups/grid.py`): you first, then members; one row per shared-list title in the order added; cells from each member's own `WatchEntry`. The RED run showed the scaffolding hiding an "Only me" member. The fix is a dedicated, documented exception helper, `group_member_statuses(group, items)`, which reads statuses **only** for the shared list's titles (a title outside the list never appears).
+    2. **Leave and remove:** members can leave; the admin's leave gets 400; only the admin removes members (others get 403); the admin can't remove themselves (400).
+    3. **Delete:** members get 403; the admin's delete removes the group, its shared list and that list's items (through `WatchList.group` CASCADE), its memberships and its invites, and returns `HX-Redirect` to Groups. Stored `MediaItem`s stay.
+  - **Built:**
+    - **The group page** `/groups/<id>/` (members only, everyone else 404): description, the "Who has watched what" grid (colored dots, legend, scrolls sideways), the shared list (reusing the list row partial with notes, status and remove), the member list with the admin's Remove buttons, and **Leave group** or **Delete group** with confirmations.
+    - **`/groups/<id>/grid/`**, the fragment the dashboard expands to.
+    - **The "+ List" menu** now offers your groups' shared lists, marked "◉ … group".
+    - **The dashboard Watch groups card** (`core/dashboard.py`, `groups_card.html`): invites with Join and Decline working in place (`context=dashboard`, plus the out-of-band badge), compact cards with role, avatars and the headline "Now: X — n of m watching" (or "N titles on the shared list"), expanding to the grid.
+    - **Group names on the Groups page** link to the group page.
+  - **Tests:** 262 in total, all passing, including when run with networking cut off. Phase 11 adds:
+    - outsiders get 404 on the page, the grid, every action and the shared list;
+    - page contents; admin versus member controls;
+    - any member adding and removing shared titles;
+    - the grid fragment showing an "Only me" member's shared-title status while her profile stays private;
+    - the grid reflecting a member's own status change;
+    - the remove response;
+    - leave and delete redirects with and without htmx; POST only;
+    - the name links;
+    - the dashboard card (headline with and without watching, invites, expand link, joining from the dashboard).
+
+    Application code coverage is 100%.
+  - **Three-user browser check** (real TMDB token, headless Chrome driven by a throwaway DevTools script; seeded MayaChen as admin with SamOkafor and PriyaPatel):
+    - Maya added three titles from search through the group list in "+ List" (1 → 2 → 3).
+    - Sam set *The Wild Robot* to Watching, which showed in Maya's grid (columns: You, PriyaPatel, SamOkafor).
+    - Priya completed *Dune* and switched to Only me: her dot still showed in the grid, while her profile said private and the dashboard Friends card said "Activity is private."
+    - Sam left (confirmation shown), and Maya had only "Delete group."
+    - The dashboard card expanded to the grid.
+    - Maya deleted the group, was redirected to Groups, and the database had 0 groups, 0 shared lists and 0 list items.
+    - The test data was deleted afterwards.
+- **Files created or modified:**
+  - Created: `groups/grid.py`, `groups/tests/test_grid.py`, `groups/tests/test_membership.py`, `groups/tests/test_detail.py`, `templates/groups/detail.html` (with the grid and members partials), `templates/core/partials/groups_card.html`.
+  - Modified: `groups/views.py`, `groups/urls.py`, `groups/tests/test_views.py`, `core/permissions.py` (`editable_lists_for` includes group lists), `core/dashboard.py`, `core/views.py`, `templates/lists/add_menu.html`, `templates/groups/index.html`, `templates/core/dashboard.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **The grid partial lives inside `groups/detail.html`** (`#grid`), instead of the plan's separate `groups/partials/grid.html`, following the project's partials-in-the-page convention.
+  - **The privacy exception is one named helper** with a docstring pointing at the PRD rule. Profiles, friend cards and titles in common still use only `can_see_activity`.
+  - **The shared list on the group page reuses the list page's row partial** and the existing `lists:add_item` and `lists:remove_item` endpoints, since group members pass `can_edit_list`.
+- **Problems encountered and solutions:**
+  - **A superseded Phase 10 test:** its assertion said the shared list was *not* in the "+ List" menu, which Phase 10 described as temporary. It was updated to the Phase 11 rule (shown, marked as a group list), and its dashboard check was narrowed to the Lists card, since the new Groups card rightly shows the group's name.
+- **Commit:** "Add group page, member grid, and membership management" (approved by the user)

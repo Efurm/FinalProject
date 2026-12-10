@@ -242,13 +242,17 @@ class SharedListAccessTests(TestCase):
                 self.assertEqual(self.shared in visible_lists_for(user), view)
                 self.assertFalse(can_manage_list(user, self.shared))
 
-    def test_shared_list_stays_out_of_lists_profiles_menu_and_dashboard(self):
+    def test_shared_list_stays_out_of_lists_profiles_and_dashboard_lists_card(self):
         self.client.force_login(self.maya)
         self.assertNotContains(self.client.get(reverse("lists:index")), "Friday Movie Club")
-        self.assertNotContains(self.client.get(reverse("lists:add_menu", args=["movie", 1])), "Friday Movie Club")
+        # Phase 11: the "+ List" menu offers group shared lists to members, marked as group lists.
+        self.assertContains(self.client.get(reverse("lists:add_menu", args=["movie", 1])),
+                            '◉ Friday Movie Club <span class="faint small">group</span>')
         self.assertNotIn('id="profile-lists"', self.client.get("/u/MayaChen/").content.decode())
+        import re
         dashboard = self.client.get(reverse("core:home")).content.decode()
-        self.assertNotIn("Friday Movie Club", dashboard)
+        lists_card = re.search(r'<section[^>]*id="lists-card".*?</section>', dashboard, re.S).group(0)
+        self.assertNotIn("Friday Movie Club", lists_card)
 
     def test_shared_list_page_has_no_rename_or_delete(self):
         self.client.force_login(self.maya)

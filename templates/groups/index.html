@@ -29,7 +29,7 @@
     {% for card in cards %}
       <section class="card group-card" id="group-{{ card.group.pk }}">
         <div class="row">
-          <h3 class="grow">{{ card.group.name }} <span class="tag role-{{ card.role }}">{{ card.role|capfirst }}</span></h3>
+          <h3 class="grow"><a class="title-link" href="{% url 'groups:detail' card.group.pk %}">{{ card.group.name }}</a> <span class="tag role-{{ card.role }}">{{ card.role|capfirst }}</span></h3>
           <span class="faint small">{{ card.members|length }} member{{ card.members|length|pluralize }}</span>
         </div>
         {% if card.group.description %}<p class="muted small">{{ card.group.description }}</p>{% endif %}

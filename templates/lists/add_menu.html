@@ -4,7 +4,7 @@
 {% for watchlist in lists %}
   <button type="button" class="menu-item" hx-post="{% url 'lists:add_item' watchlist.pk %}"
           hx-vals='{"media_type": "{{ media_type }}", "tmdb_id": "{{ tmdb_id }}"}'
-          hx-target="closest .menu-list">☰ {{ watchlist.name }}</button>
+          hx-target="closest .menu-list">{% if watchlist.group_id %}◉ {{ watchlist.name }} <span class="faint small">group</span>{% else %}☰ {{ watchlist.name }}{% endif %}</button>
 {% empty %}
   <p class="add-result">You have no lists yet.</p>
 {% endfor %}

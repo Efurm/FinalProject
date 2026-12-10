@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}{{ group.name }} · Watchparty{% endblock %}
+
+{# Member-by-title grid (PRD stories 71-72). Statuses come from each member's own tracking. #}
+{% partialdef grid %}
+  <div class="grid-wrap" id="group-grid-{{ group.pk }}">
+    {% if grid.rows %}
+      <table class="ggrid">
+        <thead><tr><th>Shared list ({{ grid.rows|length }})</th>
+          {% for user in grid.columns %}<th>{% if user == request.user %}You{% else %}{{ user.username }}{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in grid.rows %}
+            <tr><td class="t">{{ row.item.title }}</td>
+              {% for status in row.cells %}<td title="{{ status|default:'not tracked' }}"><span class="dot {{ status|default:'none' }}"></span></td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="legend">
+        <span><i class="dot planned"></i>Planned</span><span><i class="dot watching"></i>Watching</span>
+        <span><i class="dot completed"></i>Completed</span><span><i class="dot dropped"></i>Dropped</span>
+        <span><i class="dot none"></i>Not tracked</span>
+        <span class="grow"></span><span class="faint">Each column comes from that member's own tracking.</span>
+      </div>
+    {% else %}
+      <p class="empty small">The shared list is empty. Add titles with any "+ List" button.</p>
+    {% endif %}
+  </div>
+{% endpartialdef %}
+
+{# Members with roles; the admin can remove members (PRD stories 73, 75). #}
+{% partialdef members %}
+  <section class="card" id="group-members">
+    <h2>Members <span class="muted">{{ members|length }}</span></h2>
+    {% if members_message %}<p class="notice small" role="status">{{ members_message }}</p>{% endif %}
+    {% for membership in members %}
+      <div class="row-item">
+        <span class="avatar small-avatar" aria-hidden="true">{{ membership.user.username|slice:":2"|upper }}</span>
+        <a class="grow title-link" href="{% url 'accounts:profile' membership.user.username %}">{{ membership.user.username }}</a>
+        <span class="tag role-{{ membership.role }}">{{ membership.get_role_display }}</span>
+        {% if is_admin and membership.role != "admin" %}
+          <button class="btn small" hx-post="{% url 'groups:remove_member' group.pk membership.user.pk %}" hx-target="#group-members" hx-swap="outerHTML"
+                  hx-confirm="Remove {{ membership.user.username }} from {{ group.name }}?">Remove</button>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </section>
+{% endpartialdef %}
+
+{% block content %}
+<section class="card">
+  <div class="row">
+    <div class="grow">
+      <h1 class="page-title">{{ group.name }}</h1>
+      {% if group.description %}<p class="muted">{{ group.description }}</p>{% endif %}
+    </div>
+    {% if is_admin %}
+      <button class="btn small danger-btn" hx-post="{% url 'groups:delete' group.pk %}"
+              hx-confirm="Delete &quot;{{ group.name }}&quot; and its shared list for everyone? This can't be undone.">Delete group</button>
+    {% else %}
+      <button class="btn small" hx-post="{% url 'groups:leave' group.pk %}" hx-confirm="Leave &quot;{{ group.name }}&quot;?">Leave group</button>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card" id="group-grid">
+  <h2>Who has watched what</h2>
+  {% partial grid %}
+</section>
+
+<section class="card" id="shared-list">
+  <h2>Shared list {% include "lists/detail.html#count" %}</h2>
+  <p class="faint small">Every member can add titles (use "+ List" on any title) and remove them.</p>
+  <table class="table">
+    {% for item in items %}{% include "lists/detail.html#item_row" %}{% empty %}
+      <tr><td class="empty">No titles yet.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+{% partial members %}
+{% endblock %}

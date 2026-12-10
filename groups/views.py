@@ -1,15 +1,19 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.views.decorators.http import require_POST
+from django_htmx.http import HttpResponseClientRedirect
 
 from core.permissions import is_group_admin
 from friends.selectors import are_friends, friends_of
 from lists.models import WatchList
 
 from .forms import WatchGroupForm
+from .grid import build_grid
 from .models import GroupInvite, GroupMembership, WatchGroup
 
 User = get_user_model()
@@ -69,7 +73,22 @@ def _page_context(user, message=""):
 
 
 def _content_response(request, message):
-    """The Groups page content after an action, plus the sidebar badge out-of-band."""
+    """The Groups page content after an action, plus the sidebar badge out-of-band.
+
+    From the dashboard (context=dashboard), answer with the Watch groups card instead.
+    """
+    if request.POST.get("context") == "dashboard":
+        from core.dashboard import groups_card_context
+
+        card = render_to_string(
+            "core/partials/groups_card.html", {**groups_card_context(request.user), "message": message}, request
+        )
+        badge = render_to_string(
+            "groups/index.html#badge",
+            {"group_invite_count": pending_invites(request.user).count(), "oob_badge": True},
+            request,
+        )
+        return HttpResponse(card + badge)
     context = {**_page_context(request.user, message), "oob_badge": True}
     return render(request, "groups/index.html#groups_content", context)
 
@@ -149,3 +168,80 @@ def decline_invite(request, pk):
     invite.status = GroupInvite.Status.DECLINED
     invite.save(update_fields=["status"])
     return _content_response(request, f"Declined the invite to {invite.group.name}")
+
+
+def _my_group(request, pk):
+    """A group the user belongs to; anyone else gets a 404."""
+    return get_object_or_404(WatchGroup, pk=pk, memberships__user=request.user)
+
+
+@require_POST
+def leave(request, pk):
+    """Leave a group (PRD story 74). The admin can't leave; they delete the group instead (story 76)."""
+    group = _my_group(request, pk)
+    if is_group_admin(request.user, group):
+        return HttpResponseBadRequest("The admin can't leave the group. Delete it instead.")
+    group.memberships.filter(user=request.user).delete()
+    if request.htmx:
+        return HttpResponseClientRedirect(reverse("groups:index"))
+    return redirect("groups:index")
+
+
+@require_POST
+def remove_member(request, pk, user_pk):
+    """Remove a member (admin only, PRD story 75). The admin can't remove themselves."""
+    group = _my_group(request, pk)
+    if not is_group_admin(request.user, group):
+        return HttpResponseForbidden("Only the admin can remove members.")
+    if user_pk == request.user.pk:
+        return HttpResponseBadRequest("The admin can't remove themselves. Delete the group instead.")
+    membership = get_object_or_404(GroupMembership, group=group, user_id=user_pk)
+    name = membership.user.username
+    membership.delete()
+    return render(request, "groups/detail.html#members", _detail_context(request, group, f"Removed {name}"))
+
+
+@require_POST
+def delete(request, pk):
+    """Delete a group (admin only, PRD story 76).
+
+    Its shared list (WatchList.group, CASCADE) and that list's items, the memberships and the
+    invites all go with it. Stored titles (MediaItem) are shared, so they stay.
+    """
+    group = _my_group(request, pk)
+    if not is_group_admin(request.user, group):
+        return HttpResponseForbidden("Only the admin can delete the group.")
+    group.delete()
+    if request.htmx:
+        return HttpResponseClientRedirect(reverse("groups:index"))
+    return redirect("groups:index")
+
+
+def _detail_context(request, group, message=""):
+    from lists.views import _items_with_my_entries
+
+    shared = group.shared_list
+    items = _items_with_my_entries(request.user, shared)
+    return {
+        "group": group,
+        "watchlist": shared,
+        "items": items,
+        "item_count": len(items),
+        "can_edit": True,  # every member edits the shared list (PRD story 70)
+        "is_admin": is_group_admin(request.user, group),
+        "members": group.memberships.select_related("user").order_by("role", "user__username"),
+        "grid": build_grid(group, request.user),
+        "members_message": message,
+    }
+
+
+def detail(request, pk):
+    """The group page: members, the shared list and who has watched what (PRD stories 70-76)."""
+    group = _my_group(request, pk)
+    return render(request, "groups/detail.html", _detail_context(request, group))
+
+
+def grid(request, pk):
+    """The member grid on its own (the dashboard card expands to this)."""
+    group = _my_group(request, pk)
+    return render(request, "groups/detail.html#grid", {"group": group, "grid": build_grid(group, request.user)})

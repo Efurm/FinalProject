@@ -1,0 +1,36 @@
+{# Dashboard Watch groups card (Version A): invites first, then groups that expand to their grid. #}
+<section class="card s3" id="groups-card">
+  <h2>Watch groups <span class="muted">{{ group_cards|length }}</span>{% if group_invites %} <span class="badge">{{ group_invites|length }}</span>{% endif %}
+    <a class="btn small push-right" href="{% url 'groups:create' %}">+ New group</a></h2>
+  {% if message %}<p class="notice small" role="status">{{ message }}</p>{% endif %}
+
+  {% for invite in group_invites %}
+    <div class="request-box">
+      <div class="row"><span class="grow"><b>{{ invite.invited_by.username }}</b> <span class="muted">invited you to</span> <b>{{ invite.group.name }}</b></span>
+        <button class="btn small primary" hx-post="{% url 'groups:accept_invite' invite.pk %}" hx-vals='{"context": "dashboard"}'
+                hx-target="#groups-card" hx-swap="outerHTML">Join</button>
+        <button class="btn small" hx-post="{% url 'groups:decline_invite' invite.pk %}" hx-vals='{"context": "dashboard"}'
+                hx-target="#groups-card" hx-swap="outerHTML">Decline</button></div>
+      <p class="faint small">Group members can see your status for titles on the shared list.</p>
+    </div>
+  {% endfor %}
+
+  <div class="group-list">
+    {% for card in group_cards %}
+      <details class="list-card" hx-get="{% url 'groups:grid' card.group.pk %}" hx-trigger="toggle once" hx-target="find .preview">
+        <summary>
+          <div class="grow">
+            <a class="title-link" href="{% url 'groups:detail' card.group.pk %}"><b>{{ card.group.name }}</b></a>
+            <span class="tag role-{{ card.role }}">{{ card.role|capfirst }}</span><br>
+            <span class="muted small group-headline">{{ card.headline }}</span>
+          </div>
+          <div class="stack">{% for member in card.members|slice:":5" %}<span class="avatar mini-avatar" title="{{ member.username }}">{{ member.username|slice:":2"|upper }}</span>{% endfor %}</div>
+          <span class="faint small">Who's watched what ▾</span>
+        </summary>
+        <div class="preview"><span class="faint small">Loading…</span></div>
+      </details>
+    {% empty %}
+      {% if not group_invites %}<p class="empty">No groups yet. Create one and invite your friends.</p>{% endif %}
+    {% endfor %}
+  </div>
+</section>

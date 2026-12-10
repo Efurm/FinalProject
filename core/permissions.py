@@ -53,18 +53,16 @@ def visible_lists_for(user):
 
 
 def editable_lists_for(user):
-    """Lists `user` may add titles to (owner or editor); shown in the "+ List" menu.
-
-    Group shared lists are left out for now; the group page (Phase 11) adds them.
-    """
+    """Lists `user` may add titles to (owner, editor, or member of the list's group);
+    shown in the "+ List" menu (PRD story 70)."""
     from django.db.models import Q
 
     from lists.models import ListMembership, WatchList
 
     return WatchList.objects.filter(
         Q(owner=user)
-        | Q(memberships__user=user, memberships__role=ListMembership.Role.EDITOR),
-        group__isnull=True,
+        | Q(memberships__user=user, memberships__role=ListMembership.Role.EDITOR)
+        | Q(group__memberships__user=user)
     ).distinct()
 
 
