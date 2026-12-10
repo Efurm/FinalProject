@@ -131,7 +131,7 @@ Watchparty is a web app where a user signs up with a username and password, sear
   - It exposes search, anime discovery, movie details, TV details and configuration.
   - Search drops `person` results and excludes adult content.
   - It sets a request timeout and turns timeouts and HTTP 429 into a clean error the views can render. There are no automatic retries.
-- **Catalog:** search (one view for both the dropdown and the full page), Browse with All/Movies/TV/Anime tabs, the title detail view, and the local `MediaItem` table.
+- **Catalog:** search (one view for both the dropdown and the full page), Browse with All (TMDB's weekly trending titles), Movies and TV (popular titles) and Anime (Japanese animation, with a TV/Movies toggle) tabs, the title detail view, and the local `MediaItem` table.
 - **Tracking:** `WatchEntry` and the "My titles" views.
 - **Social:** friend requests, the friends list, profiles, watch lists, list membership, watch groups and invites.
 - **Permissions:** one module of plain functions used by every list, group and profile view:
@@ -155,11 +155,11 @@ Watchparty is a web app where a user signs up with a username and password, sear
   - A check constraint blocks self-friending, and a unique constraint on the least and greatest of the two user IDs blocks duplicates in either direction (verified on SQLite).
   - Declining or unfriending deletes only this row.
   - A `friends_of(user)` helper returns accepted friends.
-- `WatchList`: owner, name, visibility (private/friends/public), created time. Names are unique per owner, ignoring case. Members through `ListMembership`.
+- `WatchList`: owner, name, visibility (private/friends/public), created time, and group (set only for a watch group's shared list; such lists are hidden from the Lists pages). Names are unique per owner, ignoring case. Members through `ListMembership`.
 - `ListMembership`: list, user, role (owner/editor/viewer), unique on (list, user). Owners add friends directly; there is no list invite model.
 - `ListItem`: list, media item, added by (set to empty if that user is deleted), added time, note. Unique on (list, media item).
 - `WatchGroup`:
-  - Fields: name, description, created by, shared list (one-to-one with `WatchList`, created with the group), created time.
+  - Fields: name, description, created by, created time. Its shared list is a `WatchList`, created with the group, that links back to the group through a nullable one-to-one field on the list (`WatchList.group`, deleted with the group). Keeping the link on the list side means deleting a group always deletes its shared list, including when an admin deletes the group's creator.
   - Names are unique per creator, ignoring case. Members through `GroupMembership`.
   - Named `WatchGroup` to avoid confusion with Django's built-in `auth.Group`.
 - `GroupMembership`: group, user, role (admin/member), joined time. Unique on (group, user), plus a partial unique constraint that allows exactly one admin per group (verified on SQLite).

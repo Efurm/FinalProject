@@ -1,0 +1,260 @@
+# PROMPTS.md: AI Session Log
+
+A chronological log of every AI session used to build Watchparty. **Add a new entry at the bottom after every session**, as `CLAUDE.md` requires.
+
+## How to record a session
+
+- **One entry per session.** A session is one distinct task or request, such as one skill run or one requested deliverable. Several sessions can happen in the same chat; give each its own number.
+- **Number sessions in order** (Session 1, 2, 3…) and never renumber old entries.
+- **Record only what happened.** If a prompt wasn't saved word for word, write "Summary:" and paraphrase it. Don't invent details.
+- **Never record secrets** (API keys, tokens, passwords). Write "[redacted]" instead.
+
+### Entry template
+
+```markdown
+## Session <N>: <YYYY-MM-DD>: <short title>
+
+- **Claude skill used:** <skill name, e.g. /implement, or "None">
+- **Purpose:** <why this session was run>
+- **Prompt:** <exact prompt, or "Summary: …">
+- **Work completed:**
+  - <what was built, researched or decided>
+- **Files created or modified:**
+  - <path>: <created / modified>
+- **Important decisions:**
+  - <decision and short reason>
+- **Problems encountered and solutions:**
+  - <problem>, then <how it was solved> (or "None")
+- **Commit:** <hash and message, or "Not committed">
+```
+
+---
+
+## Session log
+
+> **Note on history:** Sessions 1–10 all happened in one Claude Code conversation on 2026-12-10. They're split into separate entries by request. Anything done before that conversation isn't recorded here, for example setting up the `.claude/skills/` folder; its history isn't available to the AI.
+
+## Session 1: 2026-12-10: Create .gitignore
+
+- **Claude skill used:** None
+- **Purpose:** Set up version control exclusions before any code exists.
+- **Prompt:** Summary: create a `.gitignore` for a Django project that may also use Node.js tooling. Exclude virtual environments, Python caches, environment files, local databases, `node_modules` and build output, but not source code, documentation, tests or required configuration. A follow-up prompt asked to commit it.
+- **Work completed:**
+  - Wrote `.gitignore` covering Python, Django, secrets, Node.js, editors, operating-system files and `.claude/settings.local.json`.
+- **Files created or modified:**
+  - `.gitignore`: created
+- **Important decisions:**
+  - `.env` files are ignored, but `.env.example` and `.env.sample` are allowed.
+  - Only Claude's local settings file is ignored, not the shared `.claude/skills/`.
+- **Problems encountered and solutions:** None.
+- **Commit:** `11876b9`, "Add .gitignore for Django and Node.js project"
+
+## Session 2: 2026-12-10: Technical research
+
+- **Claude skill used:** `/research`
+- **Purpose:** Answer nine technical questions before planning: anime data, models, authentication, friendships, collaborative lists, watch groups, TMDB, HTMX, testing.
+- **Prompt:** Summary: research the technical requirements for an entertainment tracking and social app (Django, HTMX, TMDB, a database for accounts, watched lists, friends, collaborative lists and watch groups). For each question, document sources, findings, a decision and the reason. Save to `RESEARCH.md` and don't implement anything.
+- **Work completed:**
+  - A background agent researched official documentation (Django, TMDB, htmx, django-htmx, AniList, pytest-django, coverage.py, httpx/requests) and wrote `RESEARCH.md` with all nine sections and an open-questions list.
+- **Files created or modified:**
+  - `RESEARCH.md`: created
+- **Important decisions:**
+  - TMDB only for anime in the first version.
+  - Custom user model before the first migration.
+  - Plain-Python permission helpers instead of a permissions library.
+  - Server-side TMDB client with caching.
+  - django-htmx partials.
+  - Django `TestCase` with TMDB mocked.
+- **Problems encountered and solutions:**
+  - **AniList docs** returned HTTP 403, so the agent used AniList's official GitBook docs instead.
+  - **Jikan and Kitsu docs** loaded but had no readable content, so they were recorded as unverified.
+  - **htmx 4 details** couldn't be read, so the decision was to stay on htmx 2.
+- **Commit:** Committed after Session 3 (see below).
+
+## Session 3: 2026-12-10: Review and finalize RESEARCH.md
+
+- **Claude skill used:** None. The prompt was pasted instructions, and a web-fetch agent verified facts.
+- **Purpose:** Make sure every question had a sourced answer and a firm decision, and resolve anything that would block implementation.
+- **Prompt:** Summary: the user said that using TMDB as the only API sounds good, and that the project isn't for commercial use. They then pasted instructions: review `RESEARCH.md`, check that every question has sources, findings and an explicit decision, resolve important open questions with more research, don't add unnecessary technologies, then summarize the final decisions and confirm the file is complete. A follow-up prompt asked to commit `RESEARCH.md`.
+- **Work completed:**
+  - Verified with official documentation:
+    - Django 6.1's supported Python versions;
+    - its minimum SQLite version;
+    - the htmx version bundled by django-htmx;
+    - that `UserCreationForm` must be subclassed for a custom user model.
+  - Tested the order-independent friend-pair rule (`Least`/`Greatest`) on local Django 6.1 / SQLite 3.50.4 with throwaway code.
+  - Added a final technology stack table and a review table of resolved questions.
+- **Files created or modified:**
+  - `RESEARCH.md`: modified
+- **Important decisions:**
+  - SQLite only.
+  - `httpx` rather than `requests`.
+  - Exactly three packages: django-htmx, httpx and coverage.
+  - No episode-level tracking.
+  - Declining a request or unfriending deletes the row.
+  - Group invites limited to friends.
+  - The TMDB token goes in an environment variable.
+  - The project is non-commercial, as the user confirmed.
+- **Problems encountered and solutions:**
+  - Importing Django to inspect it failed without settings, so the check used `settings.configure()` in a scratch script.
+- **Commit:** `5698a6d`, "Add technical research and final technology decisions"
+
+## Session 4: 2026-12-10: Write the PRD
+
+- **Claude skill used:** `/to-prd`
+- **Purpose:** Turn the research and conversation into a product requirements document.
+- **Prompt:** `/to-prd` with no extra text.
+- **Work completed:**
+  - Wrote the PRD with a problem statement, solution, 52 user stories, implementation decisions, out-of-scope items and notes.
+- **Files created or modified:**
+  - `prd/entertainment-tracker.md`: created
+- **Important decisions:**
+  - Some stories filled gaps the research implied but never stated: leaving a group, removing members, renaming and deleting lists, item notes, and a title detail page. These were flagged to the user.
+- **Problems encountered and solutions:**
+  - No original project description existed in the repo. The PRD was built from `RESEARCH.md` and the conversation.
+- **Commit:** `e902896`, "Add PRD for Watchparty entertainment tracking app" (committed after Session 5).
+
+## Session 5: 2026-12-10: Design interview and dashboard prototype
+
+- **Claude skills used:** `/grill-me`, then the `prototype` skill's UI branch.
+- **Purpose:** Settle the dashboard's design decisions, then build three layout options to compare.
+- **Prompt:** Summary: run `/grill-me` to build a working UI prototype of the main dashboard (navigation, search, recently watched, personal lists, friends and shared titles, collaborative lists, watch groups). It should be modern and clean, use realistic sample data and have no backend, with a summary saved to `PROTOTYPE.md`. Follow-up prompts asked to commit the prototype and the PRD, and to open the prototype.
+- **Work completed:**
+  - Eleven design questions answered by the user:
+    - the PRD and `RESEARCH.md` count as the requirements;
+    - three versions;
+    - dark theme;
+    - real TMDB posters;
+    - desktop only;
+    - interactions faked in the browser;
+    - friend cards;
+    - the section layout;
+    - expandable group cards;
+    - six navigation links;
+    - the app name "Watchparty."
+  - Looked up poster paths for 33 real titles through the TMDB API.
+  - Built one HTML file with three versions (A "Control Room," B "Marquee," C "Ledger"), a version switcher and a state panel.
+  - Verified it with headless Chrome screenshots and automated interaction checks.
+  - Wrote `PROTOTYPE.md`.
+- **Files created or modified:**
+  - `prototypes/dashboard.html`: created
+  - `PROTOTYPE.md`: created
+- **Important decisions:**
+  - Status pills, type tags and "+ List" buttons are the shared building blocks.
+  - The group grid uses colored dots.
+  - Lists the user can only view are read-only and left out of the add menu.
+- **Problems encountered and solutions:**
+  - **The API key:** the user pasted a TMDB API key [redacted] in chat. It was used only on the command line during the build and never written to any file, which was confirmed with a search.
+  - **The TMDB logo:** the logo page blocks automated downloads, so the prototype uses a placeholder and the official logo is a follow-up.
+  - **Console encoding:** a Windows console encoding error happened while printing titles. The data had already been saved, so output was re-read with UTF-8.
+  - **Layout bugs:**
+    - Version B showed an empty strip, because a CSS rule was more specific than the rule hiding it; fixed.
+    - Version A's grid had gaps; groups were made full width.
+  - **The test harness:**
+    - its iframe didn't reload when only the URL's `#` part changed;
+    - top-level `let` state isn't on `window`.
+
+    Both were fixed. 65 of 69 checks passed; the 3 failures were a test text-matching mistake caused by uppercase CSS, and the very next check proved the feature worked.
+- **Commit:** `22ecd98`, "Add Watchparty dashboard UI prototype and summary"
+
+## Session 6: 2026-12-10: Choose the dashboard direction
+
+- **Claude skill used:** None
+- **Purpose:** Record the user's chosen prototype version.
+- **Prompt:** "Do version A the Control Room". A follow-up prompt asked to commit `PROTOTYPE.md`.
+- **Work completed:**
+  - Recorded Version A as the UI convention (sidebar layout, top-bar search dropdown, cards and tables, violet accent).
+  - Marked the open questions that choice resolved.
+- **Files created or modified:**
+  - `PROTOTYPE.md`: modified
+- **Important decisions:**
+  - Version A "Control Room."
+  - Friend requests and group invites sit inside their own sections.
+  - Search results appear as a dropdown.
+- **Problems encountered and solutions:** None.
+- **Commit:** `656bdaa`, "Record Version A (Control Room) as chosen dashboard direction"
+
+## Session 7: 2026-12-10: Requirements interview
+
+- **Claude skill used:** `/grill-me`
+- **Purpose:** Find missing information that could cause development problems: registration and profiles, search and lists, statuses, friends, privacy, shared history, collaborative lists, groups, the API, errors and validation.
+- **Prompt:** Summary: interview me one question at a time, prioritizing the database, architecture, permissions and core functionality. Don't change files during the interview, and summarize the answers and remaining assumptions at the end. Follow-up prompts asked to update `RESEARCH.md` and the PRD, then commit them.
+- **Work completed:**
+  - 17 decisions made.
+  - After the interview, both documents were updated.
+  - Verified on local SQLite that case-insensitive unique usernames and list names work, and that the one-admin-per-group rule works.
+  - Confirmed from the installed Django source that `UserCreationForm` already rejects usernames that differ only in capitals, while login matches exactly.
+- **Files created or modified:**
+  - `RESEARCH.md`: modified
+  - `prd/entertainment-tracker.md`: modified (rewritten with 77 user stories)
+- **Important decisions:**
+  - **Privacy:** one setting, Friends or Only me. Groups always see shared-list statuses.
+  - **Accounts:** username and password only. Usernames ignore capitals.
+  - **Friends:** find people by exact username. Unfriending keeps memberships.
+  - **Profiles:** read-only profile pages.
+  - **Lists:** owners add friends directly. Names are unique per owner.
+  - **Groups:** one admin, who can't leave. At most 20 members.
+  - **Tracking:** `completed_at` is recorded. Completed and dropped titles can be rated, and ratings are kept through status changes. "In common" means both users completed the title.
+  - **Account deletion:** users can't delete their accounts; admin deletion cascades.
+  - **TMDB:** only search and detail pages call it.
+  - **Search:** one view for the dropdown and the full page.
+- **Problems encountered and solutions:**
+  - **No original description:** `PROMPTS.md` and `REFLECTION.md` were empty, so there was still no original project description. The interview used the PRD, `RESEARCH.md` and `PROTOTYPE.md` as the requirements.
+  - **The virtual environment:** inspecting Django revealed that the active environment is `..\django-test\.venv`, not this project's. The documents were corrected to say the project needs its own.
+- **Commit:** `5acf86a`, "Update research and PRD with requirements interview decisions"
+
+## Session 8: 2026-12-10: Implementation plan
+
+- **Claude skill used:** `/prd-to-plan`
+- **Purpose:** Divide development into small, independently testable phases that reach an MVP first.
+- **Prompt:** Summary: turn the PRD into a detailed implementation plan using the PRD, `RESEARCH.md` and `PROTOTYPE.md`. Each phase lists its objective, features, tasks, files, models and migrations, dependencies, tests, browser checks, acceptance criteria and commit checkpoint, covering all five original workflows. Save as `IMPLEMENTATION_PLAN.md` and implement nothing. The user approved the proposed 13-phase breakdown ("feels good"), then said "yes" to syncing `RESEARCH.md` and the PRD with the plan.
+- **Work completed:**
+  - Wrote a 13-phase plan (0–12). The MVP is done at Phase 4.
+  - It includes a shared architecture section: apps, models, a URL table, permissions, htmx conventions.
+  - Updated `RESEARCH.md` and the PRD to match it.
+- **Files created or modified:**
+  - `IMPLEMENTATION_PLAN.md`: created
+  - `RESEARCH.md`: modified
+  - `prd/entertainment-tracker.md`: modified
+- **Important decisions:**
+  - **The shared-list link moved to the list side** (`WatchList.group`, `CASCADE`). Deleting a user bulk-deletes their groups without running each model's own delete code, so cleanup code on the group side could be skipped.
+  - **Browse "All" tab:** TMDB's weekly trending titles; Movies and TV show popular titles.
+  - **The five workflows** were taken from the user's first research request: accounts, watched lists, friends, collaborative lists, watch groups.
+- **Problems encountered and solutions:**
+  - **Where to save the plan:** the skill's default is `plans/` and it avoids naming files. The user's instructions (save `IMPLEMENTATION_PLAN.md` and list files) were followed instead.
+- **Commit:** "Add implementation plan, CLAUDE.md, and session log" (Sessions 8–10 committed together)
+
+## Session 9: 2026-12-10: Create CLAUDE.md
+
+- **Claude skill used:** None
+- **Purpose:** Give Claude permanent project instructions and development rules.
+- **Prompt:** Summary: create `CLAUDE.md` from the PRD, `RESEARCH.md`, `IMPLEMENTATION_PLAN.md` and `PROTOTYPE.md`, covering 15 listed topics and nine development rules. These include: read the plan first, work only on the approved phase, use TDD, don't skip tests, verify in the browser, wait for approval, update `PROMPTS.md`, no secrets, no unrelated changes. Don't duplicate the PRD.
+- **Work completed:**
+  - Wrote `CLAUDE.md` with the rules, all 15 sections, the order in which the documents take precedence, and a checklist for finishing a phase.
+- **Files created or modified:**
+  - `CLAUDE.md`: created
+- **Important decisions:**
+  - Where the `/implement` skill conflicts with project decisions, `CLAUDE.md` overrides it:
+    - `manage.py test` instead of pytest;
+    - ruff isn't installed;
+    - no push, because there's no Git remote;
+    - the plan path is `IMPLEMENTATION_PLAN.md`.
+  - A `PROMPTS.md` entry format was defined, because the file was empty.
+- **Problems encountered and solutions:**
+  - **No remote:** `git remote -v` showed none, so pushing to GitHub isn't possible yet. `CLAUDE.md` says not to push until a remote is added.
+- **Commit:** "Add implementation plan, CLAUDE.md, and session log" (Sessions 8–10 committed together)
+
+## Session 10: 2026-12-10: Set up this session log
+
+- **Claude skill used:** None
+- **Purpose:** Create the chronological AI session log, with a format and the sessions so far.
+- **Prompt:** Summary: use `PROMPTS.md` as the chronological log of every AI session, with a clear format covering date and session number, skill, purpose, prompt, work, files, decisions, problems and solutions. Add past sessions from the available history without inventing anything, and update it after every future session.
+- **Work completed:**
+  - Wrote the format and Sessions 1–10, using the conversation and `git log`.
+- **Files created or modified:**
+  - `PROMPTS.md`: modified (it was empty)
+- **Important decisions:**
+  - Each distinct task in the shared conversation counts as its own numbered session.
+  - Work done before that conversation is noted as unrecorded.
+- **Problems encountered and solutions:** None.
+- **Commit:** "Add implementation plan, CLAUDE.md, and session log" (Sessions 8–10 committed together)

@@ -132,7 +132,7 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
   - `WatchGroup` + `GroupMembership` + `GroupInvite` (see Q6).
 - Use `TextChoices` for status/role fields. Add `Meta.indexes` only for clear query patterns, for example `Index(fields=["user","status"])` on `WatchEntry`.
 - **Deletion rules (`on_delete`) (interview).** Users cannot delete their own accounts. If an admin deletes a user in the Django admin site:
-  - `CASCADE` (deleted with the user): their `WatchEntry` rows, `FriendRequest` rows (both directions), `ListMembership` and `GroupMembership` rows, `GroupInvite` rows they sent or received, lists they own (`WatchList.owner`), and groups they admin (`WatchGroup.created_by`, which also deletes the group's shared list).
+  - `CASCADE` (deleted with the user): their `WatchEntry` rows, `FriendRequest` rows (both directions), `ListMembership` and `GroupMembership` rows, `GroupInvite` rows they sent or received, lists they own (`WatchList.owner`), and groups they admin (`WatchGroup.created_by`). Deleting a group cascades to its shared list through `WatchList.group`.
   - `SET_NULL`: `ListItem.added_by` (nullable), so items they added to other people's lists stay and display as "added by a deleted user."
 - **Length limits (assumption):** list and group names at most 100 characters; list-item notes and group descriptions at most 200.
 
@@ -256,7 +256,7 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Recommended decision:**
 - Models:
-  - `WatchList(owner FK→User, name, visibility: private/friends/public, created_at)`, with `UniqueConstraint("owner", Lower("name"), name="unique_list_name_per_owner_ci")` **(interview)**. You can't have two lists named "Horror Month" and "horror month," but a friend can reuse the name. Verified on SQLite (see below).
+  - `WatchList(owner FK→User, name, visibility: private/friends/public, created_at, group: nullable OneToOne→WatchGroup, CASCADE; set only for group shared lists, see Q6)`, with `UniqueConstraint("owner", Lower("name"), name="unique_list_name_per_owner_ci")` **(interview)**. You can't have two lists named "Horror Month" and "horror month," but a friend can reuse the name. Verified on SQLite (see below).
   - `ListMembership(watchlist, user, role: owner/editor/viewer)` with `UniqueConstraint(watchlist, user)`
   - `ListItem(watchlist, media_item, added_by (nullable, SET_NULL), added_at, note)` with `UniqueConstraint(watchlist, media_item)`. If two editors add the same title at once, the second is rejected and shown "Already on this list."
   - `WatchList.members = ManyToManyField(User, through="ListMembership")`
@@ -289,7 +289,7 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Recommended decision:**
 - Models:
-  - `WatchGroup(name, description, created_by, shared_list OneToOneField→WatchList, created_at)`. The shared list is created together with the group. Group names are unique per creator, ignoring capitals (`UniqueConstraint("created_by", Lower("name"))`) **(interview)**.
+  - `WatchGroup(name, description, created_by, created_at)`. Its shared list is a `WatchList` linked **from the list side**: `WatchList.group = OneToOneField(WatchGroup, null=True, blank=True, on_delete=CASCADE, related_name="shared_list")`, so code still reads `group.shared_list`. The shared list is created together with the group, in the same transaction. **Why the list side (decided in IMPLEMENTATION_PLAN.md):** deleting a group must delete its shared list. When an admin deletes a user, Django removes their groups with a bulk delete, which doesn't call each model's `delete()` method. A link on the group side would therefore need custom cleanup that could be skipped. With the link on the list side, `CASCADE` deletes the shared list whenever its group is deleted, however it happens. Group shared lists (`group` not null) are excluded from the Lists pages. Group names are unique per creator, ignoring capitals (`UniqueConstraint("created_by", Lower("name"))`) **(interview)**.
   - `GroupMembership(group, user, role: admin/member, joined_at)` with `UniqueConstraint(group, user)` and, **(interview)**, `UniqueConstraint(fields=["group"], condition=Q(role="admin"), name="one_admin_per_group")`, so a group can never have two admins.
   - `GroupInvite(group, invited_user, invited_by, status: pending/accepted/declined, created_at)` with a partial unique constraint on `(group, invited_user)` where `status="pending"`
   - `WatchGroup.members = ManyToManyField(User, through="GroupMembership")`
