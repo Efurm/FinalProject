@@ -1,0 +1,114 @@
+# =========================================================
+# Python
+# =========================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Packaging / distribution
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+wheels/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Test / coverage output (test source files are NOT ignored)
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# Type checker / linter caches
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# =========================================================
+# Django
+# =========================================================
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+# Collected static files and user-uploaded media
+/staticfiles/
+/static_root/
+/media/
+
+# =========================================================
+# Environment variables / secrets
+# =========================================================
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+
+# =========================================================
+# Node.js
+# =========================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.yarn/cache/
+.yarn/install-state.gz
+.pnpm-store/
+.eslintcache
+.stylelintcache
+
+# Frontend build output
+/frontend/dist/
+/frontend/build/
+.parcel-cache/
+.vite/
+.next/
+.nuxt/
+.cache/
+webpack-stats.json
+
+# =========================================================
+# Editors / IDEs
+# =========================================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# =========================================================
+# OS files
+# =========================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =========================================================
+# Claude Code local (personal) settings
+# =========================================================
+.claude/settings.local.json
