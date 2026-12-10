@@ -1,8 +1,10 @@
 {% load tracking_tags %}{% status_options as options %}
 {% comment %}
-  Shared status pill with its menu (no custom JavaScript: a <details> dropdown of hx-post buttons).
-  Expects: media_type, tmdb_id, status (empty if not tracked).
-  Optional: pill_context="my_titles" and tab, so a status change on My Titles can update or remove its row.
+  Shared status pill with its menu (no custom JavaScript: a <details> dropdown of hx-post buttons),
+  plus the rating badge for Completed and Dropped titles, so one swap updates both.
+  Expects: media_type, tmdb_id, status (empty if not tracked), rating.
+  Optional: pill_context="my_titles", tab and embedded, so a change on My Titles (or the
+  dashboard's My titles card) can update or remove its row; open_rating to open the picker.
 {% endcomment %}
 <div class="status-pill">
   <details class="menu">
@@ -11,7 +13,7 @@
       {% for value, label in options %}
         <button type="button" class="menu-item"
                 hx-post="{% url 'tracking:set_status' media_type tmdb_id %}"
-                hx-vals='{"status": "{{ value }}", "context": "{{ pill_context|default:'' }}", "tab": "{{ tab|default:'' }}"}'
+                hx-vals='{"status": "{{ value }}", "context": "{{ pill_context|default:'' }}", "tab": "{{ tab|default:'' }}", "embedded": "{{ embedded|yesno:'1,' }}"}'
                 {% if pill_context == "my_titles" %}hx-target="closest tr"{% else %}hx-target="closest .status-pill"{% endif %}
                 hx-swap="outerHTML">
           <span class="dot {{ value }}"></span>{{ label }}{% if value == status %} ✓{% endif %}
@@ -20,10 +22,11 @@
       {% if status %}
         <button type="button" class="menu-item danger"
                 hx-post="{% url 'tracking:untrack' media_type tmdb_id %}"
-                hx-vals='{"context": "{{ pill_context|default:'' }}", "tab": "{{ tab|default:'' }}"}'
+                hx-vals='{"context": "{{ pill_context|default:'' }}", "tab": "{{ tab|default:'' }}", "embedded": "{{ embedded|yesno:'1,' }}"}'
                 {% if pill_context == "my_titles" %}hx-target="closest tr"{% else %}hx-target="closest .status-pill"{% endif %}
                 hx-swap="outerHTML">Stop tracking</button>
       {% endif %}
     </div>
   </details>
+  {% if status|is_rateable %}{% include "core/partials/rating_badge.html" %}{% endif %}
 </div>

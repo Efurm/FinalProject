@@ -1,0 +1,24 @@
+{% comment %}
+  Rating badge and 1-10 picker (PRD stories 29-30). Shown only for Completed and Dropped titles.
+  Expects: media_type, tmdb_id, rating (or empty). Optional: open_rating to show the picker already open.
+{% endcomment %}
+{% load tracking_tags %}{% rating_options as rating_choices %}
+<div class="rating-badge">
+  <details class="menu"{% if open_rating %} open{% endif %}>
+    <summary class="stars">{% if rating %}★ {{ rating }}{% else %}☆ Rate{% endif %}</summary>
+    <div class="menu-list rating-list">
+      <div class="rating-grid">
+        {% for n in rating_choices %}
+          <button type="button" class="{% if n == rating %}on{% endif %}"
+                  hx-post="{% url 'tracking:set_rating' media_type tmdb_id %}" hx-vals='{"rating": "{{ n }}"}'
+                  hx-target="closest .rating-badge" hx-swap="outerHTML">{{ n }}</button>
+        {% endfor %}
+      </div>
+      {% if rating %}
+        <button type="button" class="menu-item"
+                hx-post="{% url 'tracking:set_rating' media_type tmdb_id %}" hx-vals='{"rating": ""}'
+                hx-target="closest .rating-badge" hx-swap="outerHTML">Clear rating</button>
+      {% endif %}
+    </div>
+  </details>
+</div>

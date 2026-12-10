@@ -11,4 +11,5 @@ urlpatterns = [
     path("titles/", views.my_titles, name="my_titles"),
     re_path(rf"^titles/{MEDIA}/status/$", views.set_status, name="set_status"),
     re_path(rf"^titles/{MEDIA}/untrack/$", views.untrack, name="untrack"),
+    re_path(rf"^titles/{MEDIA}/rating/$", views.set_rating, name="set_rating"),
 ]

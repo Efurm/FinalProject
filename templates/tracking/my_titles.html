@@ -9,8 +9,8 @@
     {% for status, count in counts %}
       <a href="{% url 'tracking:my_titles' %}?status={{ status.value }}"
          class="{% if status.value == tab %}on{% endif %}" data-status="{{ status.value }}"
-         hx-get="{% url 'tracking:my_titles' %}?status={{ status.value }}"
-         hx-target="#tab-content" hx-push-url="true">{{ status.label }} <span class="count">{{ count }}</span></a>
+         {% if embedded %}hx-get="{% url 'tracking:my_titles' %}?status={{ status.value }}&embed=1"{% else %}hx-get="{% url 'tracking:my_titles' %}?status={{ status.value }}" hx-push-url="true"{% endif %}
+         hx-target="#tab-content">{{ status.label }} <span class="count">{{ count }}</span></a>
     {% endfor %}
   </nav>
 {% endpartialdef %}
@@ -21,7 +21,7 @@
     <td class="poster-cell"><img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
     <td><b>{{ entry.media_item.title }}</b><br>
       {% if entry.media_item.year %}<span class="faint">{{ entry.media_item.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" with title=entry.media_item %}</td>
-    <td>{% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status pill_context="my_titles" %}</td>
+    <td>{% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status rating=entry.rating pill_context="my_titles" %}</td>
     <td class="faint">{{ entry.updated_at|timesince }} ago</td>
   </tr>
 {% endpartialdef %}

@@ -231,3 +231,28 @@ p { margin: 0 0 10px; }
 .tabs .count { color: var(--faint); font-weight: 500; margin-left: 2px; }
 .poster-cell { width: 44px; }
 .poster-cell .poster { width: 32px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--surface2); }
+
+/* --- Rating badge and picker ---------------------------------------------- */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; }
+.rating-badge { position: relative; }
+.rating-badge summary { list-style: none; cursor: pointer; }
+.rating-badge summary::-webkit-details-marker { display: none; }
+.rating-list { min-width: 200px; }
+.rating-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; }
+.rating-grid button { padding: 6px 0; border-radius: 6px; background: var(--surface2); font-weight: 600; }
+.rating-grid button:hover { background: var(--line); }
+.rating-grid button.on { background: var(--star); color: #1a1400; }
+
+/* --- Dashboard ------------------------------------------------------------ */
+.dash-greeting { font-size: 20px; margin: 0 0 16px; }
+.cw-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.cw-item .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: var(--surface2); display: block; }
+.cw-meta { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.cw-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.row-item:last-child { border-bottom: 0; }
+.row-item .poster { width: 30px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--surface2); flex: none; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small { font-size: 12px; }
+/* Cards hold dropdown menus, so they mustn't clip them. */
+.card { overflow: visible; }

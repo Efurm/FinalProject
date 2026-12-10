@@ -451,3 +451,50 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Coverage gaps** in the text labels and date edge cases were filled with tests.
   - **Two "row not found" results in the browser check** were a bug in my script: redeclaring `const q` in the page stopped the box from being cleared. The snippet was wrapped in a function and the whole flow was rerun successfully.
 - **Commit:** "Add title tracking with statuses and My Titles page" (approved by the user)
+
+## Session 15: 2026-12-10: Phase 4, ratings, completion dates and the MVP dashboard
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 4 of `IMPLEMENTATION_PLAN.md`, completing the MVP: ratings, `completed_at` and the logged-in dashboard.
+- **Prompt:** `/implement phase 4 and update prompts`. The user approved the three TDD behaviors and each test, and approved leaving out cross-card refresh on the dashboard for now.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **`tracking.services.set_status`:** sets `completed_at` when a title becomes Completed, keeps it if Completed is chosen again, clears it otherwise, and never changes the rating.
+    2. **`set_rating`:** 1–10 or clear on Completed and Dropped; 400 on Planned and Watching; `completed_at` untouched.
+    3. **Dashboard "Recently completed"** is ordered by `completed_at`, not `updated_at`, so re-rating an old title doesn't move it.
+  - **Built:**
+    - the `completed_at` field and migration `tracking 0002`;
+    - the `set_status` view now uses the service;
+    - rating validation (only "1"–"10" or empty, otherwise 400; only your own entries, otherwise 404);
+    - the rating badge and 1–10 picker, a `<details>` grid with Clear. It sits inside the status-pill wrapper so one swap updates both, shows only for Completed and Dropped, and opens automatically when an unrated title is marked Completed;
+    - the rating appears in search rows, My Titles rows and the dashboard;
+    - **the dashboard (Version A):** a "Welcome back" greeting, Continue watching (6 newest by `updated_at`), the My titles card reusing the My Titles partials (tabs don't change the address bar when embedded, through `?embed=1`), Recently completed (6 newest by `completed_at`, with rating badges), and empty states.
+  - **Tests:** 107 in total, all passing, including when run with networking cut off. Phase 4 adds:
+    - rating validation, the badge response, other users' and untracked titles (404), POST only and login;
+    - the picker opening (and not reopening when already rated);
+    - the view recording `completed_at`;
+    - the rating surviving Completed → Watching → Completed while hidden;
+    - the Dropped badge, and ratings in My Titles rows;
+    - the dashboard: landing page, the three cards, ordering and the limit of 6, only your own data, empty states, and embedded tabs and status changes not changing the address bar.
+
+    Application code coverage is 100%.
+  - **Live MVP check** with the real TMDB token, in headless Chrome driven by a throwaway DevTools script. A brand-new user:
+    - signed up and landed on the dashboard;
+    - marked *Arcane* and *Dune* Completed (the picker opened automatically each time) and rated them 10 and 9;
+    - tracked *Shōgun* and *Frieren* as Watching and *Poor Things* as Planned (no rating control).
+
+    The dashboard showed the correct cards. Re-rating *Arcane* to 8 didn't move it after a reload. *Dune* → Watching hid the rating, and → Completed brought back ★ 9. The test user and its titles were deleted afterwards.
+- **Files created or modified:**
+  - Created: `tracking/services.py`, `tracking/migrations/0002_watchentry_completed_at.py`, `tracking/tests/test_services.py`, `tracking/tests/test_rating.py`, `core/tests/test_dashboard.py`, `templates/core/dashboard.html`, `templates/core/partials/rating_badge.html`.
+  - Modified: `tracking/models.py`, `tracking/views.py`, `tracking/urls.py`, `tracking/templatetags/tracking_tags.py`, `core/views.py`, `catalog/views.py`, `templates/core/partials/status_pill.html`, `templates/tracking/my_titles.html`, `templates/catalog/search.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions (approved by the user):**
+  - **The rating badge lives inside the status-pill wrapper,** so a status change shows or hides it in the same swap.
+  - **The dashboard's My titles tabs don't change the address bar** (`?embed=1`).
+  - **Cross-card refresh is left out for now:** changing a status in one dashboard card doesn't refresh the other cards until a reload.
+  - **The "Welcome back, {username}" heading is kept** on the dashboard. It also keeps the Phase 1 display test meaningful.
+- **Problems encountered and solutions:**
+  - **A Phase 1 regression:** the regression run caught that the old test expected the "Welcome back" placeholder. It was fixed by keeping the greeting on the dashboard rather than editing the old test.
+  - **A stray template line:** an empty `{% for %}` loop was accidentally left in the rating badge template, and was removed before tests ran.
+  - **Wrong test expectations:** two new tests expected `&amp;embed=1`, but Django doesn't escape literal template text, so the page has `&embed=1` (valid HTML). The expectations were corrected.
+  - **Known limitation:** on My Titles' Watching tab, marking a title Completed removes the row (it changes tab), so the automatic rating prompt isn't visible there. It opens in search results and dashboard pills, and the title can be rated on the Completed tab.
+- **Commit:** "Add ratings, completion dates, and MVP dashboard" (approved by the user)

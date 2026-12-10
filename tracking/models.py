@@ -6,7 +6,7 @@ from catalog.models import MediaItem
 
 
 class WatchEntry(models.Model):
-    """One user's status (and, from Phase 4, rating) for one title. At most one per user per title."""
+    """One user's status and rating for one title. At most one per user per title."""
 
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"
@@ -17,7 +17,9 @@ class WatchEntry(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="watch_entries")
     media_item = models.ForeignKey(MediaItem, on_delete=models.CASCADE, related_name="watch_entries")
     status = models.CharField(max_length=10, choices=Status.choices)
-    rating = models.PositiveSmallIntegerField(null=True, blank=True)  # used from Phase 4
+    rating = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Set when the status becomes Completed, cleared otherwise (managed by tracking.services).
+    completed_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

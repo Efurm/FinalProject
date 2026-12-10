@@ -28,18 +28,19 @@ def _refresh_image_configuration():
 
 
 def _with_statuses(user, results):
-    """Add the user's status (or "") to each result, using one database query."""
+    """Add the user's status (or "") and rating to each result, using one database query."""
     tmdb_ids = [result["tmdb_id"] for result in results]
-    statuses = {
-        (media_type, tmdb_id): status
-        for media_type, tmdb_id, status in WatchEntry.objects.filter(
+    entries = {
+        (media_type, tmdb_id): (status, rating)
+        for media_type, tmdb_id, status, rating in WatchEntry.objects.filter(
             user=user, media_item__tmdb_id__in=tmdb_ids
-        ).values_list("media_item__media_type", "media_item__tmdb_id", "status")
+        ).values_list("media_item__media_type", "media_item__tmdb_id", "status", "rating")
     }
-    return [
-        {**result, "status": statuses.get((result["media_type"], result["tmdb_id"]), "")}
-        for result in results
-    ]
+    with_statuses = []
+    for result in results:
+        status, rating = entries.get((result["media_type"], result["tmdb_id"]), ("", None))
+        with_statuses.append({**result, "status": status, "rating": rating})
+    return with_statuses
 
 
 @vary_on_headers("HX-Request")
