@@ -124,3 +124,57 @@ class DashboardTests(TestCase):
         )
         self.assertContains(response, 'hx-swap-oob="true"')
         self.assertNotContains(response, "hx-push-url")
+
+
+class DashboardFriendsCardTests(TestCase):
+    """PRD story 44: friends with what they're watching and titles in common; private friends hidden."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from friends.models import FriendRequest
+
+        cls.maya = User.objects.create_user(username="MayaChen", password="pw-12345-abc")
+        cls.sam = User.objects.create_user(username="SamOkafor", password="pw-12345-abc")
+        cls.priya = User.objects.create_user(username="PriyaPatel", password="pw-12345-abc", activity_visibility="only_me")
+        cls.leo = User.objects.create_user(username="LeoMartins", password="pw-12345-abc")
+        FriendRequest.objects.create(from_user=cls.maya, to_user=cls.sam, status="accepted")
+        FriendRequest.objects.create(from_user=cls.maya, to_user=cls.priya, status="accepted")
+        cls.request = FriendRequest.objects.create(from_user=cls.leo, to_user=cls.maya)
+        arcane = track(cls.maya, 1, "Arcane", "completed", completed_at=timezone.now())
+        WatchEntry.objects.create(user=cls.sam, media_item=arcane.media_item, status="completed", completed_at=timezone.now())
+        track(cls.sam, 2, "Shōgun", "watching")
+        track(cls.priya, 3, "Frieren", "watching")
+
+    def setUp(self):
+        self.client.force_login(self.maya)
+
+    def card(self):
+        return section_html(self.client.get(reverse("core:home")), "friends-card")
+
+    def test_visible_friend_shows_watching_posters_and_in_common_count(self):
+        card = self.card()
+        self.assertIn("SamOkafor", card)
+        self.assertIn('title="Shōgun"', card)
+        self.assertIn("1 in common", card)
+        self.assertIn('href="/u/SamOkafor/"', card)
+
+    def test_private_friend_shows_activity_is_private_and_nothing_else(self):
+        card = self.card()
+        self.assertIn("PriyaPatel", card)
+        self.assertIn("Activity is private", card)
+        self.assertNotIn("Frieren", card)
+
+    def test_pending_requests_at_top_with_working_buttons(self):
+        card = self.card()
+        self.assertLess(card.index("LeoMartins"), card.index("SamOkafor"))
+        response = self.client.post(reverse("friends:accept", args=[self.request.pk]), {"context": "dashboard"},
+                                    headers={"HX-Request": "true"})
+        html = response.content.decode()
+        self.assertIn('id="friends-card"', html)
+        self.assertIn("You and LeoMartins are now friends", html)
+        self.assertIn('id="friends-badge"', html)
+
+    def test_no_friends_shows_empty_state(self):
+        loner = User.objects.create_user(username="Loner", password="pw-12345-abc")
+        self.client.force_login(loner)
+        self.assertIn("No friends yet", self.card())

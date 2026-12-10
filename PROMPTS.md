@@ -583,3 +583,46 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
 - **Problems encountered and solutions:**
   - **A knock-on error** during behavior 3's RED, explained above.
 - **Commit:** "Add friend requests, friendships, and Friends page" (approved by the user)
+
+## Session 18: 2026-12-10: Phase 7, profiles, privacy and friends on the dashboard
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 7 of `IMPLEMENTATION_PLAN.md`: profile pages, the privacy setting, titles in common and the dashboard Friends card.
+- **Prompt:** `/implement phase 7 and update PROMPTS.md`. The user approved the three TDD behaviors, the `context` integration detail, and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **`core.permissions.can_see_activity`:** all six cases (yourself, a friend with Friends, a friend with Only me, a non-friend with either setting, a pending request only).
+    2. **Each profile shows exactly what's allowed:** a visible friend shows titles and titles in common; an "Only me" friend shows the privacy notice and no titles; a stranger shows only the username and Send request.
+    3. **`titles_in_common`** counts only titles **both** users completed. Behavior 2 temporarily counted any shared title, and this test caught and fixed it.
+  - **Built:**
+    - `/u/<username>/` profiles: looked up ignoring capitals, showing titles by status, ratings only where allowed, and titles in common;
+    - a `relationship()` helper and a friend button for every state (Send request, Request pending, Accept/Decline, Unfriend);
+    - the privacy form on your own profile (`accounts:privacy`: POST only, 404 for anyone else, 400 for an invalid value);
+    - Phase 6's endpoints now answer `context=profile` and `context=dashboard` with the matching piece plus the out-of-band badge;
+    - the dashboard Friends card (`core/dashboard.py` plus a partial): requests first, then friends with watching posters and the in-common count, or "Activity is private";
+    - the Profile link in the account menu, and usernames on the Friends page linking to profiles.
+  - **Tests:** 182 in total, all passing, including when run with networking cut off. Phase 7 adds:
+    - profile lookup, 404, ratings only where allowed, your own profile (privacy form, no in-common section), login;
+    - the friend button in each state, and send, accept and unfriend from a profile;
+    - the privacy form (switch and back, not someone else's, invalid value, GET 405, hiding activity once switched);
+    - the account-menu link;
+    - the dashboard card (visible friend, private friend, requests first with working buttons, empty state).
+
+    Application code coverage is 100%.
+  - **Two-user browser check:** two headless Chrome instances, with seeded MayaChen and SamOkafor as friends and LeoMartins as a stranger.
+    - The dashboard card showed Sam with "1 in common" and a *Shōgun* poster, and clicking opened his profile with his titles and *Arcane* in common.
+    - Sam switched to Only me through his form: Maya's card showed "Activity is private" and his profile hid all titles.
+    - Leo's profile showed only the name and Send request, and clicking changed it to "Request pending."
+    - Sam switched back.
+    - The test data was deleted afterwards.
+- **Files created or modified:**
+  - Created: `core/permissions.py`, `core/dashboard.py`, `core/tests/test_permissions.py`, `accounts/tests/test_profile.py`, `templates/accounts/profile.html`, `templates/core/partials/friends_card.html`.
+  - Modified: `accounts/views.py`, `accounts/urls.py` (paths written in full; included at the root), `config/urls.py`, `friends/selectors.py`, `friends/views.py`, `friends/tests/test_selectors.py`, `core/views.py`, `core/tests/test_dashboard.py`, `templates/core/dashboard.html`, `templates/friends/index.html`, `templates/base.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **URLs:** the accounts URLs are now included at the root, with their paths written out in full (`accounts/login/`, `u/<username>/`), so profiles can live at `/u/…` under the same `accounts` namespace. The existing addresses are unchanged.
+  - **The privacy form** is a plain form with a redirect (not htmx), because it changes what the whole page shows.
+  - **`accounts/forms.py` wasn't changed:** the privacy choice is two radio buttons validated against `User.ActivityVisibility` in the view.
+- **Problems encountered and solutions:**
+  - **Repeated escaping slip:** behavior 2's test again expected an escaped apostrophe in literal template text; a mechanical fix was made with the user's approval.
+  - **A browser-script bug:** the script's text-cleanup pattern lost its backslash, so the printed output dropped the letter "s." This was display only; the screenshots and tests confirm the page text.
+- **Commit:** "Add profile pages, privacy setting, and dashboard friends card" (approved by the user)

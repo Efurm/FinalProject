@@ -6,8 +6,10 @@ from . import views
 app_name = "accounts"
 
 urlpatterns = [
-    path("signup/", views.signup, name="signup"),
-    path("login/", auth_views.LoginView.as_view(), name="login"),
+    path("accounts/signup/", views.signup, name="signup"),
+    path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
     # LogoutView only accepts POST (GET logout was removed in Django 5.0).
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("u/<str:username>/", views.profile, name="profile"),
+    path("u/<str:username>/privacy/", views.privacy, name="privacy"),
 ]

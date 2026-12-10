@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load catalog_tags tracking_tags %}
+
+{% block title %}{{ owner.username }} · Watchparty{% endblock %}
+
+{# The friend button: depends on how you relate to this user (PRD story 14). #}
+{% partialdef friend_action %}
+  <div id="friend-action" class="friend-action">
+    {% if relationship == "friends" %}
+      <span class="tag">Friends</span>
+      <button class="btn small" hx-post="{% url 'friends:unfriend' owner.username %}" hx-vals='{"context": "profile"}'
+              hx-target="#friend-action" hx-swap="outerHTML"
+              hx-confirm="Unfriend {{ owner.username }}? You'll stay in any shared lists or groups. Leave them separately if you want.">Unfriend</button>
+    {% elif relationship == "pending_out" %}
+      <span class="tag">Request pending</span>
+    {% elif relationship == "pending_in" %}
+      <span class="muted">{{ owner.username }} wants to be friends</span>
+      <button class="btn small primary" hx-post="{% url 'friends:accept' friend_request.pk %}" hx-vals='{"context": "profile"}'
+              hx-target="#friend-action" hx-swap="outerHTML">Accept</button>
+      <button class="btn small" hx-post="{% url 'friends:decline' friend_request.pk %}" hx-vals='{"context": "profile"}'
+              hx-target="#friend-action" hx-swap="outerHTML">Decline</button>
+    {% elif relationship == "none" %}
+      <button class="btn small primary" hx-post="{% url 'friends:send' %}" hx-vals='{"username": "{{ owner.username|escapejs }}", "context": "profile"}'
+              hx-target="#friend-action" hx-swap="outerHTML">Send request</button>
+    {% endif %}
+    {% if message %}<span class="muted small" role="status">{{ message }}</span>{% endif %}
+  </div>
+{% endpartialdef %}
+
+{% block content %}
+<section class="card profile-head">
+  <span class="avatar big-avatar" aria-hidden="true">{{ owner.username|slice:":2"|upper }}</span>
+  <div class="grow">
+    <h1 class="page-title">{{ owner.username }}</h1>
+    {% partial friend_action %}
+  </div>
+</section>
+
+{% if relationship == "self" %}
+  <section class="card" id="privacy-setting">
+    <h2>Privacy</h2>
+    <p class="muted small">Who can see your tracked titles and ratings.</p>
+    <form method="post" action="{% url 'accounts:privacy' owner.username %}" class="privacy-form">
+      {% csrf_token %}
+      <label><input type="radio" name="activity_visibility" value="friends" {% if owner.activity_visibility == "friends" %}checked{% endif %}> Friends</label>
+      <label><input type="radio" name="activity_visibility" value="only_me" {% if owner.activity_visibility == "only_me" %}checked{% endif %}> Only me</label>
+      <button type="submit" class="btn small primary">Save</button>
+    </form>
+  </section>
+{% endif %}
+
+{% if can_see %}
+  {% if in_common is not None %}
+    <section class="card" id="in-common">
+      <h2>Titles in common <span class="muted">{{ in_common|length }}</span></h2>
+      {% for item in in_common %}
+        <div class="row-item">
+          <img class="poster" src="{{ item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
+          <a class="grow title-link" href="{% url 'catalog:detail' item.media_type item.tmdb_id %}">{{ item.title }}</a>
+        </div>
+      {% empty %}
+        <p class="empty">Nothing in common yet.</p>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="card" id="profile-titles">
+    <h2>{% if relationship == "self" %}Your titles{% else %}{{ owner.username }}'s titles{% endif %}</h2>
+    {% for status, entries in groups %}
+      <h3 class="group-title">{{ status.label }} <span class="faint">{{ entries|length }}</span></h3>
+      {% for entry in entries %}
+        <div class="row-item">
+          <img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
+          <a class="grow title-link" href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}">{{ entry.media_item.title }}</a>
+          {% if entry.status|is_rateable and entry.rating %}<span class="stars">★ {{ entry.rating }}</span>{% endif %}
+        </div>
+      {% empty %}
+        <p class="empty small">None.</p>
+      {% endfor %}
+    {% endfor %}
+  </section>
+{% elif relationship == "friends" %}
+  <section class="card"><p class="notice">This user's activity is private.</p></section>
+{% endif %}
+{% endblock %}

@@ -25,7 +25,7 @@
       {% for friend_request in incoming %}
         <div class="row-item">
           <span class="avatar small-avatar" aria-hidden="true">{{ friend_request.from_user.username|slice:":2"|upper }}</span>
-          <span class="grow"><b>{{ friend_request.from_user.username }}</b> <span class="muted">wants to be friends</span></span>
+          <span class="grow"><a class="title-link" href="{% url 'accounts:profile' friend_request.from_user.username %}"><b>{{ friend_request.from_user.username }}</b></a> <span class="muted">wants to be friends</span></span>
           <button class="btn small primary" hx-post="{% url 'friends:accept' friend_request.pk %}" hx-target="#friends-content">Accept</button>
           <button class="btn small" hx-post="{% url 'friends:decline' friend_request.pk %}" hx-target="#friends-content">Decline</button>
         </div>
@@ -37,7 +37,7 @@
     <section class="card" id="outgoing-requests">
       <h2>Sent requests</h2>
       {% for friend_request in outgoing %}
-        <div class="row-item"><span class="grow">{{ friend_request.to_user.username }}</span><span class="faint small">pending</span></div>
+        <div class="row-item"><a class="grow title-link" href="{% url 'accounts:profile' friend_request.to_user.username %}">{{ friend_request.to_user.username }}</a><span class="faint small">pending</span></div>
       {% empty %}
         <p class="empty">No pending requests.</p>
       {% endfor %}
@@ -48,7 +48,7 @@
       {% for friend in friends %}
         <div class="row-item">
           <span class="avatar small-avatar" aria-hidden="true">{{ friend.username|slice:":2"|upper }}</span>
-          <span class="grow"><b>{{ friend.username }}</b></span>
+          <a class="grow title-link" href="{% url 'accounts:profile' friend.username %}"><b>{{ friend.username }}</b></a>
           <button class="btn small" hx-post="{% url 'friends:unfriend' friend.username %}" hx-target="#friends-content"
                   hx-confirm="Unfriend {{ friend.username }}? {{ unfriend_note }}">Unfriend</button>
         </div>

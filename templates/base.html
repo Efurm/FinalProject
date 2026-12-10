@@ -34,6 +34,7 @@
           <span class="grow"><b class="account-name">{{ user.username }}</b><br><span class="faint">Account ▾</span></span>
         </summary>
         <div class="account-menu">
+          <a class="menu-item" href="{% url 'accounts:profile' user.username %}">Profile</a>
           {# Logout is POST-only (Django 5.0+). #}
           <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}

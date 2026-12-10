@@ -29,3 +29,38 @@ class SelectorTests(TestCase):
 
     def test_label(self):
         self.assertEqual(str(FriendRequest.objects.get(from_user=self.priya)), "PriyaPatel → MayaChen (pending)")
+
+
+class TitlesInCommonTests(TestCase):
+    """PRD story 44: "in common" means titles both users have completed."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.utils import timezone
+
+        from catalog.models import MediaItem
+        from tracking.models import WatchEntry
+
+        cls.maya = User.objects.create_user(username="MayaChen", password="pw-12345-abc")
+        cls.sam = User.objects.create_user(username="SamOkafor", password="pw-12345-abc")
+        now = timezone.now()
+
+        def both(tmdb_id, title, maya_status, sam_status):
+            item = MediaItem.objects.create(media_type="tv", tmdb_id=tmdb_id, title=title, last_fetched_at=now)
+            WatchEntry.objects.create(user=cls.maya, media_item=item, status=maya_status)
+            WatchEntry.objects.create(user=cls.sam, media_item=item, status=sam_status)
+
+        both(1, "Arcane", "completed", "completed")        # counts
+        both(2, "Severance", "completed", "completed")     # counts
+        both(3, "Shōgun", "completed", "watching")         # Sam hasn't finished
+        both(4, "The Bear", "watching", "watching")        # neither finished
+        both(5, "Ted Lasso", "completed", "dropped")       # Sam quit
+        both(6, "Andor", "planned", "completed")           # Maya hasn't watched
+        solo = MediaItem.objects.create(media_type="tv", tmdb_id=7, title="Fallout", last_fetched_at=now)
+        WatchEntry.objects.create(user=cls.maya, media_item=solo, status="completed")  # only Maya
+
+    def test_only_titles_both_users_completed_count(self):
+        from friends.selectors import titles_in_common
+
+        self.assertEqual([item.title for item in titles_in_common(self.maya, self.sam)], ["Arcane", "Severance"])
+        self.assertEqual([item.title for item in titles_in_common(self.sam, self.maya)], ["Arcane", "Severance"])

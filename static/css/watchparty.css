@@ -289,3 +289,16 @@ p { margin: 0 0 10px; }
 .inline-form input:focus { border-color: var(--accent); }
 #add-friend .notice { margin-top: 10px; }
 .small-avatar { width: 28px; height: 28px; font-size: 11px; }
+
+/* --- Profiles and the dashboard Friends card ------------------------------- */
+.profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.big-avatar { width: 56px; height: 56px; font-size: 18px; }
+.friend-action { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.privacy-form { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+.privacy-form label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.group-title { font-size: 13px; margin: 14px 0 4px; color: var(--muted); }
+main > .card + .card { margin-top: 16px; }
+.request-box { background: rgba(139, 108, 255, .1); border: 1px solid rgba(139, 108, 255, .35); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.request-actions { margin-top: 8px; }
+.mini-posters { display: flex; gap: 3px; }
+.mini-posters img { width: 22px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--surface2); display: block; }

@@ -1,0 +1,41 @@
+{% load catalog_tags %}
+{# Dashboard Friends card (Version A): requests first, then friends with what they're watching. #}
+<section class="card" id="friends-card">
+  <h2>Friends <span class="muted">{{ friend_rows|length }}</span>{% if incoming %} <span class="badge">{{ incoming|length }}</span>{% endif %}</h2>
+  {% if message %}<p class="notice small" role="status">{{ message }}</p>{% endif %}
+
+  {% for friend_request in incoming %}
+    <div class="request-box">
+      <div class="row"><a class="title-link" href="{% url 'accounts:profile' friend_request.from_user.username %}"><b>{{ friend_request.from_user.username }}</b></a> <span class="muted">wants to be friends</span></div>
+      <div class="row request-actions">
+        <button class="btn small primary" hx-post="{% url 'friends:accept' friend_request.pk %}" hx-vals='{"context": "dashboard"}'
+                hx-target="#friends-card" hx-swap="outerHTML">Accept</button>
+        <button class="btn small" hx-post="{% url 'friends:decline' friend_request.pk %}" hx-vals='{"context": "dashboard"}'
+                hx-target="#friends-card" hx-swap="outerHTML">Decline</button>
+      </div>
+    </div>
+  {% endfor %}
+
+  {% for row in friend_rows %}
+    <div class="row-item friend-row">
+      <span class="avatar small-avatar" aria-hidden="true">{{ row.friend.username|slice:":2"|upper }}</span>
+      <div class="grow">
+        <a class="title-link" href="{% url 'accounts:profile' row.friend.username %}"><b>{{ row.friend.username }}</b></a><br>
+        {% if row.visible %}
+          <span class="faint small">{{ row.in_common_count }} in common</span>
+        {% else %}
+          <span class="faint small">Activity is private</span>
+        {% endif %}
+      </div>
+      {% if row.visible %}
+        <div class="mini-posters" title="Watching now">
+          {% for entry in row.watching %}
+            <a href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}" title="{{ entry.media_item.title }}"><img src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="{{ entry.media_item.title }}"></a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% empty %}
+    {% if not incoming %}<p class="empty">No friends yet. <a class="title-link" href="{% url 'friends:index' %}">Add someone</a> by their username.</p>{% endif %}
+  {% endfor %}
+</section>

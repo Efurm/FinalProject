@@ -40,3 +40,32 @@ def outgoing_requests(user):
         .select_related("to_user")
         .order_by("-created_at")
     )
+
+
+def titles_in_common(a, b):
+    """Titles both users have marked Completed (PRD story 44), alphabetically.
+
+    Each .filter() is a separate join, so each user needs their own Completed entry.
+    """
+    from catalog.models import MediaItem
+
+    completed = "completed"
+    return (
+        MediaItem.objects.filter(watch_entries__user=a, watch_entries__status=completed)
+        .filter(watch_entries__user=b, watch_entries__status=completed)
+        .order_by("title")
+    )
+
+
+def relationship(viewer, other):
+    """How `viewer` relates to `other`: ("self"|"friends"|"pending_out"|"pending_in"|"none", request)."""
+    if viewer == other:
+        return "self", None
+    row = FriendRequest.objects.filter(
+        Q(from_user=viewer, to_user=other) | Q(from_user=other, to_user=viewer)
+    ).first()
+    if row is None:
+        return "none", None
+    if row.status == FriendRequest.Status.ACCEPTED:
+        return "friends", row
+    return ("pending_out" if row.from_user == viewer else "pending_in"), row
