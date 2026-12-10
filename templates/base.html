@@ -51,7 +51,19 @@
 
   <main class="main">
     <header class="topbar">
-      {% block topbar %}{# The search box arrives in Phase 2. #}{% endblock %}
+      {% if user.is_authenticated %}
+        {# Typing fills the dropdown via htmx without changing the address bar; Enter submits normally to the full page. #}
+        <form class="search" action="{% url 'catalog:search' %}" method="get" role="search">
+          <span class="glass" aria-hidden="true">⌕</span>
+          <input type="search" name="q" value="{{ request.GET.q|default:'' }}" autocomplete="off"
+                 placeholder="Search movies, TV and anime…" aria-label="Search movies, TV and anime"
+                 hx-get="{% url 'catalog:search' %}" hx-trigger="input changed delay:500ms"
+                 hx-target="#search-dropdown" hx-indicator="#search-spinner">
+          <span id="search-spinner" class="spinner htmx-indicator" aria-hidden="true"></span>
+          <div id="search-dropdown" class="search-dropdown" aria-live="polite"></div>
+        </form>
+      {% endif %}
+      {% block topbar %}{% endblock %}
     </header>
 
     {% block content %}{% endblock %}

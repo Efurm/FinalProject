@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}{% if query %}{{ query }} · {% endif %}Search · Watchparty{% endblock %}
+
+{# One result row, shared by the dropdown and the full page. #}
+{% partialdef result_row %}
+  <div class="result">
+    <img class="poster" src="{{ title.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
+    <div class="grow">
+      <b>{{ title.title }}</b><br>
+      {% if title.year %}<span class="faint">{{ title.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" %}
+    </div>
+  </div>
+{% endpartialdef %}
+
+{% partialdef unavailable_message %}
+  <p class="notice">Search is unavailable right now. Try again in a minute.</p>
+{% endpartialdef %}
+
+{# Dropdown fragment returned to htmx while the user types. Empty query gives an empty fragment. #}
+{% partialdef dropdown %}
+  {% if query %}
+    {% if unavailable %}
+      {% partial unavailable_message %}
+    {% else %}
+      {% for title in results|slice:":8" %}{% partial result_row %}{% empty %}
+        <p class="empty">No titles match “{{ query }}”.</p>
+      {% endfor %}
+      {% if results %}<a class="see-all" href="{% url 'catalog:search' %}?q={{ query|urlencode }}">See all results</a>{% endif %}
+    {% endif %}
+  {% endif %}
+{% endpartialdef %}
+
+{% block content %}
+<section class="card">
+  {% if not query %}
+    <h1 class="page-title">Search</h1>
+    <p class="empty">Search for a title using the box at the top of the page.</p>
+  {% elif unavailable %}
+    <h1 class="page-title">Results for “{{ query }}”</h1>
+    {% partial unavailable_message %}
+  {% else %}
+    <h1 class="page-title">Results for “{{ query }}”</h1>
+    <div class="results">
+      {% for title in results %}{% partial result_row %}{% empty %}
+        <p class="empty">No titles match “{{ query }}”.</p>
+      {% endfor %}
+    </div>
+    {% if total_pages > 1 %}
+      <nav class="pager" aria-label="Pages">
+        {% if page > 1 %}<a class="btn small" href="?q={{ query|urlencode }}&page={{ page|add:'-1' }}">← Previous</a>{% endif %}
+        <span class="faint">Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}<a class="btn small" href="?q={{ query|urlencode }}&page={{ page|add:'1' }}">Next →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

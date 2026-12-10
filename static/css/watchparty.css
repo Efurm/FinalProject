@@ -166,3 +166,39 @@ p { margin: 0 0 10px; }
 .switch { margin-top: 14px; }
 .switch a { color: var(--accent); }
 .hero-actions { margin-top: 14px; }
+
+/* --- Search box and dropdown (top bar) ------------------------------------ */
+.search { position: relative; flex: 1; max-width: 620px; }
+.search input {
+  width: 100%; padding: 10px 38px 10px 38px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font: inherit; outline: none;
+}
+.search input:focus { border-color: var(--accent); }
+.search .glass { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+.spinner {
+  position: absolute; right: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin .7s linear infinite; opacity: 0;
+}
+.htmx-request .spinner, .spinner.htmx-request { opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.search-dropdown {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40;
+  background: #1a1d28; border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+  max-height: 440px; overflow: auto; box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
+}
+/* Hidden when empty, and while focus is elsewhere on the page (no JavaScript needed). */
+.search-dropdown:empty, .search:not(:focus-within) .search-dropdown { display: none; }
+.search-dropdown .empty, .search-dropdown .notice { margin: 6px 8px; }
+.see-all { display: block; text-align: center; padding: 8px; color: var(--accent); font-weight: 600; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* --- Result rows ---------------------------------------------------------- */
+.result { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 10px; }
+.result:hover { background: var(--surface2); }
+.result .poster { width: 40px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; background: var(--surface2); flex: none; }
+.results .result .poster { width: 52px; }
+
+.page-title { font-size: 18px; margin-bottom: 12px; }
+.pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.notice { color: var(--planned); background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }

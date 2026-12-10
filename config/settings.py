@@ -27,6 +27,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 # TMDB API Read Access Token. Read only on the server; never sent to templates.
 TMDB_TOKEN = os.environ.get("TMDB_TOKEN", "")
+TMDB_BASE_URL = "https://api.themoviedb.org/3"
 
 
 # --- Applications ----------------------------------------------------------
@@ -40,6 +41,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_htmx",
     "accounts",
+    "catalog",
     "core",
 ]
 

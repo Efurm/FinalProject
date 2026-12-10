@@ -1,0 +1,120 @@
+"""The TMDB client: the only code in Watchparty that talks to TMDB.
+
+Uses TMDB API v3 with the Read Access Token sent as a Bearer header.
+See CLAUDE.md, "API integration conventions".
+"""
+
+import hashlib
+import logging
+
+import httpx
+from django.conf import settings
+from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
+
+ANIMATION_GENRE_ID = 16
+WATCHABLE_MEDIA_TYPES = ("movie", "tv")
+
+SEARCH_CACHE_SECONDS = 10 * 60
+CONFIGURATION_CACHE_SECONDS = 7 * 24 * 60 * 60
+CONFIGURATION_CACHE_KEY = "tmdb:configuration"
+
+
+class TMDBUnavailable(Exception):
+    """TMDB couldn't be used right now (timeout, connection error or error response)."""
+
+
+def is_anime(result):
+    """The project's anime rule: Animation genre and Japanese (origin country JP or language ja)."""
+    genres = result.get("genre_ids", [])
+    japanese = "JP" in result.get("origin_country", []) or result.get("original_language") == "ja"
+    return ANIMATION_GENRE_ID in genres and japanese
+
+
+def _to_title(result, media_type):
+    """Convert one TMDB movie or TV result into Watchparty's simple title format."""
+    date = result.get("release_date") or result.get("first_air_date") or ""
+    return {
+        "media_type": media_type,
+        "tmdb_id": result["id"],
+        "title": result.get("title") or result.get("name") or "",
+        "year": date[:4],
+        "poster_path": result.get("poster_path"),
+        "is_anime": is_anime(result),
+    }
+
+
+def _get(path, params=None):
+    """GET a TMDB endpoint and return its JSON.
+
+    Any failure (timeout, connection problem, or an unsuccessful response such
+    as 401, 429 or 5xx) raises TMDBUnavailable. The real reason goes to the log.
+    No automatic retries (see CLAUDE.md).
+    """
+    try:
+        with httpx.Client(
+            base_url=settings.TMDB_BASE_URL,
+            headers={"Authorization": f"Bearer {settings.TMDB_TOKEN}"},
+            timeout=10,
+        ) as client:
+            response = client.get(path, params=params)
+            response.raise_for_status()
+            return response.json()
+    except httpx.HTTPStatusError as exc:
+        logger.warning("TMDB %s returned %s", path, exc.response.status_code)
+        raise TMDBUnavailable(f"TMDB returned {exc.response.status_code}") from exc
+    except httpx.HTTPError as exc:
+        logger.warning("TMDB %s failed: %s", path, exc.__class__.__name__)
+        raise TMDBUnavailable(str(exc)) from exc
+
+
+def _cache_key(*parts):
+    # Hash so any query text makes a short, safe cache key.
+    digest = hashlib.sha256("|".join(str(p) for p in parts).encode()).hexdigest()
+    return f"tmdb:{parts[0]}:{digest}"
+
+
+def search(query, page=1):
+    """Search movies and TV shows (people and adult titles are excluded).
+
+    Returns {"results": [title dicts], "page": n, "total_pages": n}.
+    Cached for about 10 minutes. Raises TMDBUnavailable on failure (failures aren't cached).
+    """
+
+    def fetch():
+        data = _get(
+            "/search/multi",
+            {"query": query, "page": page, "include_adult": "false", "language": "en-US"},
+        )
+        return {
+            "results": [
+                _to_title(result, result["media_type"])
+                for result in data.get("results", [])
+                if result.get("media_type") in WATCHABLE_MEDIA_TYPES
+            ],
+            "page": data.get("page", page),
+            "total_pages": data.get("total_pages", 1),
+        }
+
+    return cache.get_or_set(
+        _cache_key("search", query.lower(), page), fetch, SEARCH_CACHE_SECONDS
+    )
+
+
+def get_configuration():
+    """TMDB's image configuration (secure_base_url and sizes), cached for about 7 days."""
+
+    def fetch():
+        images = _get("/configuration")["images"]
+        return {
+            "secure_base_url": images["secure_base_url"],
+            "poster_sizes": images.get("poster_sizes", []),
+        }
+
+    return cache.get_or_set(CONFIGURATION_CACHE_KEY, fetch, CONFIGURATION_CACHE_SECONDS)
+
+
+def cached_configuration():
+    """The image configuration if it's already cached, without contacting TMDB."""
+    return cache.get(CONFIGURATION_CACHE_KEY)

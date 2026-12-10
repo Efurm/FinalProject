@@ -1,0 +1,2 @@
+{# Shared type tag: Anime, Movie or TV. Expects a "title" dict with is_anime and media_type. #}
+{% if title.is_anime %}<span class="type anime">Anime</span>{% elif title.media_type == "movie" %}<span class="type">Movie</span>{% else %}<span class="type">TV</span>{% endif %}

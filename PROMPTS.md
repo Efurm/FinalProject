@@ -347,3 +347,53 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **A browser step that couldn't work as written:** the plan's step 4 ("a made-up protected URL redirects to login") can't work in Phase 1. Unknown URLs return 404, and `/admin/` uses the admin's own login. The test covers the redirect with a test-only page, and the user was told.
   - **A loose assertion:** one assertion allowed an extra `usable_password` field. The form's real fields were checked and the test was made exact.
 - **Commit:** "Add sign up, case-insensitive login, and logout" (approved by the user)
+
+## Session 13: 2026-12-10: Phase 2, TMDB client and search
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 2 of `IMPLEMENTATION_PLAN.md`: the TMDB client, live search dropdown, full search page and outage message.
+- **Prompt:** `/implement phase 2 and update PROMPTS.md when done`. During the session, the user supplied their TMDB API Read Access Token [redacted] and asked for it to be put where it needs to go. They approved the TDD behaviors, and approved treating any unsuccessful TMDB response (including 401) as "unavailable."
+- **Work completed:**
+  - **The token:** stored only as the Windows **user** environment variable `TMDB_TOKEN`; it's not in any project file (checked). One call to TMDB's `/configuration` endpoint returned HTTP 200.
+  - **TDD.** The user approved each behavior and each test, and each went red → green:
+    1. **`search()`** drops people and returns simple title dictionaries (`media_type`, `tmdb_id`, `title`, `year`, `poster_path`, `is_anime`) plus paging.
+    2. **TMDB failures:** a timeout, a connection error, 429, 500 and 401 all raise `TMDBUnavailable`.
+    3. **One search view:** an htmx request gets only the dropdown fragment (at most 8 results and "See all results"), and a normal request gets the full page with paging.
+  - **Built:**
+    - `catalog/tmdb.py`:
+      - the Bearer client, with a 10-second timeout and no retries;
+      - the single `is_anime` rule;
+      - search caching for 10 minutes, with failures not cached;
+      - the image configuration, cached for 7 days;
+      - logging of failure reasons.
+    - The `tmdb_image` filter. It never contacts TMDB itself; it uses the cached configuration or TMDB's documented base URL, with a placeholder when there's no poster.
+    - The search view, with `Vary: HX-Request`, empty-query handling, page-number handling and the outage message.
+    - The top-bar search form: htmx `input changed delay:500ms`, a spinner and the dropdown, with no `hx-push-url`; Enter submits normally. The dropdown hides with CSS alone when it's empty or loses focus.
+    - The shared `type_tag` partial.
+  - **Tests:** 51 in total, all passing. Phase 2 adds:
+    - the exact request (Bearer header and parameters), recorded with `httpx.MockTransport`;
+    - the anime rule cases;
+    - caching (ignores capitals, a different page means a different request, failures aren't cached, configuration is cached);
+    - the image filter;
+    - `Vary`, empty query, outage in both modes, and that a configuration failure doesn't hide results;
+    - result rows, escaping of TMDB text, paging, a bad page number, and the search box (with no `hx-push-url`);
+    - logged-out redirect.
+  - **Offline proof:** the whole suite also passed with networking deliberately broken (a dead proxy). Only `catalog/tmdb.py` imports `httpx`. Application code coverage is 100%.
+  - **Live check:**
+    - **Dropdown and full page:** real results through curl. *Frieren* is tagged Anime with a poster that loads; *One Piece* paging works; an actor's name shows no people.
+    - **Screenshots:** the dropdown and the full page, from headless Chrome driven by a throwaway DevTools script (the address bar stayed `/` while typing).
+    - **Outage:** a second, temporary server with an invalid token showed the friendly message in both modes, and the log recorded `TMDB /search/multi returned 401`.
+    - **Cleanup:** the temporary user was deleted afterwards.
+- **Files created or modified:**
+  - Created: `catalog/` (`apps.py`, `tmdb.py`, `views.py`, `urls.py`, `templatetags/catalog_tags.py`, `tests/test_tmdb.py`, `tests/test_views.py`, `tests/test_tags.py`), `templates/catalog/search.html`, `templates/core/partials/type_tag.html`.
+  - Modified: `config/settings.py` (`catalog` and `TMDB_BASE_URL`), `config/urls.py`, `templates/base.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **Every unsuccessful TMDB response counts as "unavailable."** That includes 401 from a bad token, which wasn't on the plan's list; the user approved. The real reason is logged.
+  - **`search()` returns the page numbers too** (`{"results", "page", "total_pages"}`), because the full page needs them for paging.
+  - **The image filter never contacts TMDB**, which keeps the outage rule for every other page. The search view refreshes the configuration as an optional step that's skipped if it fails.
+  - **Scope:** removed a forward-looking addition (handling the detail-response `genres` format in `is_anime`) to stay within Phase 2.
+- **Problems encountered and solutions:**
+  - **A design bug I introduced:** fetching the configuration inside the search `try` block made a configuration failure hide good results, and made a test try to reach the network. It's now a separate optional step. View tests patch `get_configuration`; behavior 3's test got a one-line setup patch with its assertions unchanged.
+  - **Old server process:** the existing server process didn't have the new token, so it was restarted from PowerShell reading the user environment variable.
+  - **`.env` file:** the secret scan found a `.env` file in the project root (created outside the session, holding `TMDB_API_KEY`). It's ignored by Git and was never committed, and the app doesn't read it. The user was told.
+- **Commit:** "Add TMDB client and search dropdown with full results page" (approved by the user)
