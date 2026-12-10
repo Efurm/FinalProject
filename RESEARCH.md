@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-10 (reviewed and finalized the same day)
 **Status:** Complete. Every question below has sources, findings and a final decision. No open item blocks implementation.
+**Updated 2026-12-10** with the product decisions from the requirements interview (privacy, accounts, profiles, ratings, list and group rules, account deletion, TMDB fallback, search structure). Those decisions are marked **(interview)** and summarized in the "Product decisions from the requirements interview" section at the end.
 
 Every claim below is cited to a page fetched on the date above. Pages that could not be fetched are marked. Secondary sources are labeled **(secondary)**.
 
@@ -20,7 +21,7 @@ Every claim below is cited to a page fetched on the date above. Pages that could
 | Third-party Python packages | Exactly three: `django-htmx`, `httpx`, `coverage` |
 | Use | Non-commercial student project, so TMDB's free non-commercial license applies (confirmed by the project owner). |
 
-Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com/en/6.1/faq/install/ ("6.1 | 3.12, 3.13, 3.14, 3.15 (added in 6.1.3)"); Django databases reference: https://docs.djangoproject.com/en/6.1/ref/databases/ ("Django supports SQLite 3.37.0 and later."). Local versions were read from the project's virtual environment on 2026-12-10.
+Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com/en/6.1/faq/install/ ("6.1 | 3.12, 3.13, 3.14, 3.15 (added in 6.1.3)"); Django databases reference: https://docs.djangoproject.com/en/6.1/ref/databases/ ("Django supports SQLite 3.37.0 and later."). Local versions were read on 2026-12-10 from the currently active virtual environment, which is `..\django-test\.venv` (a sibling folder, not inside this project). Create a virtual environment for this project before implementation.
 
 **Versions checked on 2026-12-10:**
 
@@ -33,14 +34,14 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 | # | Question | Decision |
 |---|----------|----------|
 | 1 | Anime data source | Use **TMDB only**. Anime is in TMDB as normal TV/movie entries, filtered with genre 16 (Animation) + origin country JP. No anime-specific API. |
-| 2 | Model structure | Use a **custom `User` (AbstractUser)** from day one. Add a local **`MediaItem` table** keyed by `(media_type, tmdb_id)` and refreshed after 30 days. Use explicit `through` models for memberships, and add `UniqueConstraint`/`CheckConstraint` in `Meta`. SQLite database. |
-| 3 | Auth | Use `django.contrib.auth` with the built-in `LoginView`/`LogoutView` (logout is POST-only) and a sign-up form that subclasses `UserCreationForm`. Turn on `LoginRequiredMiddleware` and mark public views with `@login_not_required`. Do object-level checks in a `permissions.py` module. Send the CSRF token through `hx-headers` on `<body>`. |
-| 4 | Friendships | Use one **`FriendRequest` model** (`pending`/`accepted`), one row per pair. The database blocks self-friending and duplicates **in either direction** (verified on SQLite). Declining or unfriending deletes the row. |
-| 5 | Collaborative lists | Use a `WatchList` (owner + visibility) plus a **`ListMembership` through model with a role** (owner/editor/viewer). Write a small permission helper module. No permissions library. |
-| 6 | Watch groups | Name the model **`WatchGroup`**, not `Group`. Add a `GroupMembership` through model with a role, a `GroupInvite` model (friends only), and a shared `WatchList`. Group progress is read from members' own `WatchEntry` rows. |
-| 7 | TMDB communication | Call **API v3** from the server only, using the **Read Access Token as a Bearer header** read from the `TMDB_TOKEN` environment variable. Use **`httpx`**, cache results with Django's cache framework, build image URLs from `/configuration`, and show the TMDB logo and notice. |
-| 8 | HTMX usage | Use django-htmx's `request.htmx` to return partial templates (Django 6.0+ `{% partialdef %}`). Build active search with `hx-trigger="input changed delay:500ms, keyup[key=='Enter']"`. Use `hx-post` + `hx-target`/`hx-swap` for list edits, OOB swaps for counters, and `hx-push-url` only on URLs that can also render a full page. htmx 2.x. |
-| 9 | Testing | Use **Django `TestCase` + test client**. Mock the TMDB client module with `unittest.mock.patch`. Test HTMX partials by sending `headers={"HX-Request": "true"}`. Add permission tests per role and constraint tests, and run `coverage run --branch`. |
+| 2 | Model structure | Use a **custom `User` (AbstractUser)** from day one, with a **privacy setting** (Friends/Only me) and **case-insensitive unique usernames**. Add a local **`MediaItem` table** keyed by `(media_type, tmdb_id)` and refreshed after 30 days. `WatchEntry` stores `completed_at`; ratings are allowed on Completed and Dropped titles. Use explicit `through` models for memberships, and add `UniqueConstraint`/`CheckConstraint` in `Meta`. SQLite database. |
+| 3 | Auth | Use `django.contrib.auth` with the built-in `LoginView`/`LogoutView` (logout is POST-only). Sign up with **username and password only** (no email); login ignores capitals. Turn on `LoginRequiredMiddleware` and mark public views with `@login_not_required`. Do object-level and privacy checks in a `permissions.py` module. Send the CSRF token through `hx-headers` on `<body>`. Read-only **profile pages** for every user. |
+| 4 | Friendships | Use one **`FriendRequest` model** (`pending`/`accepted`), one row per pair. The database blocks self-friending and duplicates **in either direction** (verified on SQLite). Requests are sent by **exact username** (capitals ignored); nobody can browse users. Declining or unfriending deletes only that row. |
+| 5 | Collaborative lists | Use a `WatchList` (owner + visibility) plus a **`ListMembership` through model with a role** (owner/editor/viewer). Owners **add friends directly**; members can leave. List names are unique per owner, ignoring capitals. Write a small permission helper module. No permissions library. |
+| 6 | Watch groups | Name the model **`WatchGroup`**, not `Group`. Add a `GroupMembership` through model with **exactly one admin** (enforced by the database), a `GroupInvite` model (friends only), a shared `WatchList`, and a **20-member limit**. Group progress is read from members' own `WatchEntry` rows, and members always see each other's status for shared-list titles. |
+| 7 | TMDB communication | Call **API v3** from the server only, using the **Read Access Token as a Bearer header** read from the `TMDB_TOKEN` environment variable. Use **`httpx`**, cache results with Django's cache framework, build image URLs from `/configuration`, and show the TMDB logo and notice. **Only search and title detail pages call TMDB**; everything else uses local data. |
+| 8 | HTMX usage | Use django-htmx's `request.htmx` to return partial templates (Django 6.0+ `{% partialdef %}`). The **search dropdown and the full `/search/` page are one view**: the dropdown uses `hx-trigger="input changed delay:500ms"` without changing the address bar, and Enter submits to the full page. Use `hx-post` + `hx-target`/`hx-swap` for list edits and OOB swaps for counters. htmx 2.x. |
+| 9 | Testing | Use **Django `TestCase` + test client**. Mock the TMDB client module with `unittest.mock.patch`. Test HTMX partials by sending `headers={"HX-Request": "true"}`. Add permission and **privacy** tests per role, constraint tests, and run `coverage run --branch`. |
 
 ---
 
@@ -112,18 +113,28 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 - The TMDB terms forbid caching "for longer than 6 months, any information obtained through or from TMDB." [TMDB Terms]
 
 **Recommended decision:**
-- Create an `accounts` app with `User(AbstractUser)` as its first migration.
+- Create an `accounts` app with `User(AbstractUser)` as its first migration. Additions to `User` **(interview)**:
+  - `activity_visibility`: `friends` (default) or `only_me`. This one setting controls who sees the user's tracked titles and ratings (see Q3).
+  - `UniqueConstraint(Lower("username"), name="unique_username_ci")`, so `MayaChen` and `mayachen` can't both exist. Capitals are kept for display.
+  - No required email. The inherited `email` field stays blank and unused.
 - Use SQLite (Django's default `django.db.backends.sqlite3`) for the whole project. No database server is needed.
 - Add a **`MediaItem`** table holding `media_type` ("movie"/"tv"), `tmdb_id`, `title`, `poster_path`, `release_date` and `last_fetched_at`. Put `UniqueConstraint(fields=["media_type","tmdb_id"])` on it.
   - Store only a small display subset. Create the row with `get_or_create` the first time a user saves a title, and refresh it from TMDB when `last_fetched_at` is older than **30 days**, well under the 6-month limit.
   - All user data points to `MediaItem` through a ForeignKey. Do not store bare TMDB IDs scattered across tables.
 - Core tables:
-  - `WatchEntry`: user, media_item, status (`planned`/`watching`/`completed`/`dropped`), rating, updated_at. Add `UniqueConstraint(user, media_item)` and `CheckConstraint` rating 1–10 or null.
+  - `WatchEntry`: user, media_item, status (`planned`/`watching`/`completed`/`dropped`), rating, completed_at, updated_at. Add `UniqueConstraint(user, media_item)` and `CheckConstraint` rating 1–10 (whole numbers) or null.
+    - **(interview)** `completed_at` is set automatically when the status becomes Completed and cleared when it changes to anything else. "Recently completed" sorts by `completed_at`; "Continue watching" sorts by `updated_at`, so editing a rating never reorders "Recently completed."
+    - **(interview)** Ratings can be set only on Completed and Dropped titles, which is checked in the form or view. Changing the status **never deletes** the rating; it is simply hidden on Planned and Watching. The database rule stays "1–10 or null."
+    - "Stop tracking" deletes the `WatchEntry` row. The title disappears from group grids but stays on any lists.
   - Episode-by-episode tracking is **out of scope**. Status on `WatchEntry` is the unit of progress.
   - `FriendRequest` (see Q4).
   - `WatchList` + `ListMembership` + `ListItem` (see Q5).
   - `WatchGroup` + `GroupMembership` + `GroupInvite` (see Q6).
 - Use `TextChoices` for status/role fields. Add `Meta.indexes` only for clear query patterns, for example `Index(fields=["user","status"])` on `WatchEntry`.
+- **Deletion rules (`on_delete`) (interview).** Users cannot delete their own accounts. If an admin deletes a user in the Django admin site:
+  - `CASCADE` (deleted with the user): their `WatchEntry` rows, `FriendRequest` rows (both directions), `ListMembership` and `GroupMembership` rows, `GroupInvite` rows they sent or received, lists they own (`WatchList.owner`), and groups they admin (`WatchGroup.created_by`, which also deletes the group's shared list).
+  - `SET_NULL`: `ListItem.added_by` (nullable), so items they added to other people's lists stay and display as "added by a deleted user."
+- **Length limits (assumption):** list and group names at most 100 characters; list-item notes and group descriptions at most 200.
 
 **Reason for the decision:**
 - A custom user model is effectively free at the start and very expensive to add later.
@@ -158,9 +169,26 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 - htmx says `hx-headers` can carry the token and suggests placing it on `<body>`/`<html>`. [htmx docs]
 - django-htmx recommends `<body hx-headers='{"x-csrftoken": "{{ csrf_token }}"}'>`, using the variable and not the `{% csrf_token %}` tag. [django-htmx tips]
 - `UserCreationForm` and `UserChangeForm` "are tied to User and need to be rewritten or extended to work with a custom user model." For an `AbstractUser` subclass, the docs show subclassing the form with `class Meta(UserCreationForm.Meta): model = CustomUser`. [Customizing auth: https://docs.djangoproject.com/en/6.1/topics/auth/customizing/]
+- **Read from the installed Django 6.1 source (2026-12-10):**
+  - `UserCreationForm.Meta.fields` is `("username",)`, so the default sign-up form asks only for a username and two password fields.
+  - Its `clean_username()` is documented in the source as "Reject usernames that differ only in case", using a `username__iexact` lookup. Sign-up therefore already blocks `mayachen` when `MayaChen` exists.
+  - Login is different. `BaseUserManager.get_by_natural_key(username)` does an **exact** lookup (`self.get(**{self.model.USERNAME_FIELD: username})`), and `ModelBackend` uses it. Case-insensitive login needs an override.
+- **Verified locally (Django 6.1, SQLite 3.50.4, 2026-12-10):** a throwaway model with `UniqueConstraint(Lower("username"))` accepted `MayaChen` and rejected `mayachen` with `UNIQUE constraint failed`. `username__iexact="MAYACHEN"` found the row. No project code was written.
 
 **Recommended decision:**
 - Use `django.contrib.auth` with the built-in `LoginView`/`LogoutView` and a sign-up view using `SignUpForm(UserCreationForm)` with `class Meta(UserCreationForm.Meta): model = User`. Register `User` in the admin with `UserAdmin`.
+- **(interview) Sign up with username and password only.** No email is collected. There is no password reset by email; an admin resets forgotten passwords in the Django admin site. Django's default username rules (up to 150 characters) and default password validators apply.
+- **(interview) Usernames ignore capitals.** The database rule above blocks lookalikes, the inherited form check gives a friendly sign-up error, and a custom `UserManager.get_by_natural_key()` using `username__iexact` makes login ignore capitals.
+- **(interview) Privacy checks** live in `permissions.py` next to the list checks:
+  - `can_see_activity(viewer, owner)` returns True if they are the same user, or if they are friends and the owner's `activity_visibility` is `friends`.
+  - The single exception is the group grid: members of a group always see each other's status for titles on that group's shared list, whatever their setting. The invite screen says so.
+- **(interview) Profile pages:** every user has a read-only profile at a URL such as `/u/<username>/`. It shows:
+  - the username, and friend status with the matching action (Send request, Request pending, or Unfriend);
+  - the user's tracked titles by status, only if `can_see_activity`;
+  - titles in common;
+  - lists the viewer is allowed to see.
+
+  Anyone logged in who has the URL can open it, but non-friends see only the username, a "Send request" button and public lists. Your own profile holds the privacy setting. There is no bio or avatar.
 - The logout control is a small `<form method="post">` in the navigation bar.
 - Add `LoginRequiredMiddleware` and mark the home, login, signup and about pages with `@login_not_required`.
 - Do authorization in plain Python: helpers such as `can_edit_list(user, lst)` in a `permissions.py` module. Call them in each view and return 404 or 403 when they fail.
@@ -197,6 +225,9 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 - In the "send request" view, first check for a reverse pending row (B→A). If it exists, accept it instead of trying to create A→B. If the pair is already accepted, report "already friends."
 - **Declining a request or unfriending deletes the row**, so the pair can send a new request later. There is no `declined` status.
 - Get friends with `Q(from_user=u) | Q(to_user=u), status="accepted"`, wrapped in a `friends_of(user)` helper.
+- **(interview) Finding people:** the Friends page has one box where you type a friend's **exact username**, matched with `username__iexact`. If it exists, the request is sent; otherwise you see "No user with that username." There is no partial-match user search and no "people you may know."
+- **(interview) Unfriending removes only the friendship row.** List and group memberships between the two people stay. The confirmation says: "You'll stay in any shared lists or groups. Leave them separately if you want." The "friends only" rule is checked when someone is added or invited, not afterwards.
+- **(interview) Titles in common** means titles both users have marked **Completed**. The count and list are hidden if the friend's `activity_visibility` is `only_me`.
 
 **Reason for the decision:**
 - One row per relationship means there is no pair of symmetric rows to keep in sync, so accept, decline and unfriend each touch a single row.
@@ -225,15 +256,17 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Recommended decision:**
 - Models:
-  - `WatchList(owner FK→User, name, visibility: private/friends/public, created_at)`
+  - `WatchList(owner FK→User, name, visibility: private/friends/public, created_at)`, with `UniqueConstraint("owner", Lower("name"), name="unique_list_name_per_owner_ci")` **(interview)**. You can't have two lists named "Horror Month" and "horror month," but a friend can reuse the name. Verified on SQLite (see below).
   - `ListMembership(watchlist, user, role: owner/editor/viewer)` with `UniqueConstraint(watchlist, user)`
-  - `ListItem(watchlist, media_item, added_by, added_at, note)` with `UniqueConstraint(watchlist, media_item)`
+  - `ListItem(watchlist, media_item, added_by (nullable, SET_NULL), added_at, note)` with `UniqueConstraint(watchlist, media_item)`. If two editors add the same title at once, the second is rejected and shown "Already on this list."
   - `WatchList.members = ManyToManyField(User, through="ListMembership")`
 - Write one `permissions.py` containing `can_view_list`, `can_edit_list` and `can_manage_list`:
-  - Owner or editor can add and remove items.
-  - Only the owner can invite, change roles or delete.
-  - Viewers and friends can see the list according to `visibility`.
+  - Owner or editor can add and remove items and write notes; viewers can't.
+  - Only the owner can add members, change roles, rename or delete.
+  - Visibility: `private` means members only; `friends` means members plus friends of the owner; `public` means anyone logged in. Members can always see a list, even after unfriending.
+- **(interview) Adding collaborators:** the owner adds a **friend** directly as editor or viewer. There is no invite or accept step, so no `ListInvite` model. Any member can **leave** a list. The owner can't leave or transfer ownership; they can only delete the list.
 - Call these helpers in every list view and filter querysets by them, so lists the user can't see return 404.
+- **Verified locally (Django 6.1, SQLite 3.50.4, 2026-12-10):** `UniqueConstraint("owner", Lower("name"))` rejected a second "horror month" for the same owner and allowed "Horror Month" for a different owner.
 - **Do not add django-guardian or django-rules.**
 
 **Reason for the decision:** The roles already live in `ListMembership`, so permissions follow from existing data. Guardian would duplicate that state in a second set of permission tables that must stay in sync. django-rules is light but only wraps the same predicates. Plain functions are easier to read, test and explain in a project report.
@@ -256,13 +289,17 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Recommended decision:**
 - Models:
-  - `WatchGroup(name, description, created_by, shared_list OneToOneField→WatchList, created_at)`. The shared list is created together with the group.
-  - `GroupMembership(group, user, role: admin/member, joined_at)` with `UniqueConstraint(group, user)`
+  - `WatchGroup(name, description, created_by, shared_list OneToOneField→WatchList, created_at)`. The shared list is created together with the group. Group names are unique per creator, ignoring capitals (`UniqueConstraint("created_by", Lower("name"))`) **(interview)**.
+  - `GroupMembership(group, user, role: admin/member, joined_at)` with `UniqueConstraint(group, user)` and, **(interview)**, `UniqueConstraint(fields=["group"], condition=Q(role="admin"), name="one_admin_per_group")`, so a group can never have two admins.
   - `GroupInvite(group, invited_user, invited_by, status: pending/accepted/declined, created_at)` with a partial unique constraint on `(group, invited_user)` where `status="pending"`
   - `WatchGroup.members = ManyToManyField(User, through="GroupMembership")`
-- Group members can view and edit the group's shared list: group membership grants editor access in `can_edit_list`.
+- Group members can view and edit the group's shared list: group membership grants editor access in `can_edit_list`. Any member can add or remove any item.
 - Shared progress: the group page shows each member's `WatchEntry` status (planned/watching/completed/dropped) for each item on the shared list, read with a query. There is no separate group progress table.
-- Admins can invite **only their friends**, checked with `friends_of()` from Q4. Accepting an invite creates a `GroupMembership` with role `member`.
+- **(interview) Privacy exception:** group members always see each other's status for titles **on the shared list**, even if their `activity_visibility` is `only_me`. Nothing else is revealed. The invite screen says "Group members can see your status for titles on the shared list."
+- Admins can invite **only their friends**, checked with `friends_of()` from Q4. Accepting an invite creates a `GroupMembership` with role `member`. Only the admin can invite or remove members.
+- **(interview) One admin, who can't leave.** The admin's "Leave" is replaced by "Delete group," which deletes the group and its shared list for everyone. Other members can leave at any time. There is no promotion or handover.
+- **(interview) Maximum 20 members, admin included.** Inviting is blocked when members plus pending invites reach 20, with the message "This group is full (20 members)." Accepting re-checks the limit. The number is a single setting. The group grid scrolls horizontally for large groups.
+- **Verified locally (Django 6.1, SQLite 3.50.4, 2026-12-10):** the partial `one_admin_per_group` constraint rejected a second admin in the same group. It allowed a second ordinary member, and allowed an admin in a different group.
 
 **Reason for the decision:**
 - The name `WatchGroup` avoids clashing with `auth.Group`.
@@ -318,13 +355,19 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 - Write one module, `tmdb/client.py`, as the only place that talks to TMDB:
   - It uses an `httpx.Client(base_url="https://api.themoviedb.org/3", headers={"Authorization": f"Bearer {TMDB_TOKEN}"}, timeout=10)`. **`httpx` is the chosen library** (not `requests`) because it has a default timeout, so a forgotten argument can't hang a request.
   - `settings.TMDB_TOKEN = os.environ.get("TMDB_TOKEN", "")`. Set it once as a Windows user environment variable (`setx TMDB_TOKEN "<token>"`, then open a new terminal). No `.env` loader package is needed. The token is never hard-coded, committed, or sent to templates or JavaScript.
-  - It exposes `search(query, page)`, `discover_anime(media_type, page)`, `get_movie(id)`, `get_tv(id)` and `get_configuration()`. `search` drops results whose `media_type` is `person`.
+  - It exposes `search(query, page)`, `discover_anime(media_type, page)`, `get_movie(id)`, `get_tv(id)` and `get_configuration()`. `search` drops results whose `media_type` is `person`, and sends `include_adult=false` and `language=en-US` (assumption).
   - The token comes from a free TMDB account: Settings → API on themoviedb.org. [TMDB auth]
   - Wrap each call in `cache.get_or_set`. Suggested timeouts: search about 10 minutes, details about 24 hours, configuration about 7 days.
   - On HTTP 429 or timeout, return a friendly error partial rather than crashing.
+- **(interview) What still works when TMDB is down:**
+  - **Only the search and title detail pages call TMDB.** The dashboard, My Titles, lists, friends, groups and profiles read only local tables (`MediaItem` and the rest), so they keep working during an outage.
+  - Search shows "Search is unavailable right now. Try again in a minute."
+  - A title's detail page falls back to the stored `MediaItem` basics (title, poster, year) with a note that full details are unavailable.
+  - A failed 30-day refresh is skipped silently and retried next time.
+  - There are no automatic retries, so pages never hang.
 - Build image URLs from cached `/configuration` data (`secure_base_url` + size + path) in one template filter.
 - Use API v3 only; v4 is not needed.
-- Add a footer/About page with a TMDB logo and this exact Terms-of-Use notice: "[App name] uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB." The Terms wording is used instead of the shorter FAQ wording because it is the binding text.
+- Add a footer/About page with a TMDB logo and this exact Terms-of-Use notice: "Watchparty uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB." The Terms wording is used instead of the shorter FAQ wording because it is the binding text.
 - The project owner confirmed the project is non-commercial, so TMDB's free license applies and no separate agreement is needed.
 
 **Reason for the decision:**
@@ -369,9 +412,12 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Recommended decision:**
 - Install django-htmx, add `HtmxMiddleware`, and load htmx with `{% htmx_script %}` (no `version` argument). That serves the vendored **htmx 2.0.10**. [django-htmx changelog: https://django-htmx.readthedocs.io/en/latest/changelog.html] Do not opt into htmx 4, which django-htmx still describes as beta.
-- **Search:** Add an `<input type="search" name="q" hx-get="{% url 'search' %}" hx-trigger="input changed delay:500ms, keyup[key=='Enter']" hx-target="#results" hx-indicator="#spinner">`. Use `hx-get`, not the example's `hx-post`, because search is read-only.
+- **Search (interview: one view for the dropdown and the full page):**
+  - The top-bar search box sits inside `<form action="{% url 'search' %}" method="get">`.
+  - Its `<input type="search" name="q">` carries `hx-get="{% url 'search' %}" hx-trigger="input changed delay:500ms" hx-target="#search-dropdown" hx-indicator="#spinner"`. Use `hx-get`, not the example's `hx-post`, because search is read-only.
+  - Typing fills the dropdown with the results fragment **without** changing the address bar, so half-typed searches don't clutter browser history.
+  - Pressing Enter submits the form normally to `/search/?q=...`, the full, bookmarkable results page with paging. That URL works on refresh and from bookmarks because the same view renders a full page for non-htmx requests.
   - The view renders `search.html#results` when `request.htmx` is true and the full `search.html` otherwise.
-  - Add `hx-push-url="true"` so `/search?q=...` is bookmarkable. This works because the same URL renders a full page.
   - Add `Vary: HX-Request` with `django.views.decorators.vary.vary_on_headers("HX-Request")`.
 - **List edits:** "Add to list", "mark watched" and "remove" buttons use `hx-post` and return the updated row (`hx-target="closest li"` `hx-swap="outerHTML"`), or `hx-swap="delete"` for removal.
   - Use an `hx-swap-oob` fragment to update counts such as "12 items" at the same time.
@@ -380,7 +426,7 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 
 **Reason for the decision:**
 - Server-rendered partials keep all logic in Django views and templates, with no separate JavaScript front end.
-- `request.htmx` plus Django 6 partials let one view and one template serve both full pages and fragments, which keeps `hx-push-url` and back-button behavior correct.
+- `request.htmx` plus Django 6 partials let one view and one template serve both full pages and fragments. The search logic, TMDB call, caching and error handling therefore exist and are tested once, and every URL in the address bar renders a full page, which keeps back-button behavior correct.
 - GET for search and POST for changes follows HTTP semantics and lets CSRF protection work as designed.
 
 ---
@@ -416,7 +462,25 @@ Sources for this table: Django FAQ, Installation: https://docs.djangoproject.com
 - **HTMX tests:** For each interactive view, check both paths:
   - Without the header, the response has the full page and the base template is used.
   - With `headers={"HX-Request": "true"}`, the response is only the fragment, with no `<html>`.
-- **Permission tests:** For each list/group action, test the owner, an editor, a viewer, a non-member and an anonymous user. Expect 200/302 for allowed users and 403/404 or a redirect to login for everyone else. Also test the database constraints (self-friend and duplicate request raise `IntegrityError`).
+- **Permission tests:** For each list/group action, test the owner, an editor, a viewer, a non-member and an anonymous user. Expect 200/302 for allowed users and 403/404 or a redirect to login for everyone else.
+- **Constraint tests:** check that each database rule raises `IntegrityError`:
+  - self-friending;
+  - a duplicate friend pair in either direction;
+  - usernames that differ only in capitals;
+  - duplicate list or group names for the same owner;
+  - a second group admin;
+  - a duplicate list item;
+  - a rating outside 1–10.
+- **(interview) Privacy and rule tests:**
+  - A friend with `only_me` shows no activity on their profile, friend card or titles in common, but their shared-list statuses still appear in the group grid.
+  - Login works with different capitals.
+  - `completed_at` is set and cleared on status changes, and editing a rating doesn't change it.
+  - A rating survives status changes.
+  - Inviting is blocked at 20 members plus pending invites.
+  - The admin can't leave.
+  - Unfriending keeps memberships.
+  - Deleting a user cascades as specified and leaves `ListItem.added_by` empty.
+  - The search and detail pages show their fallbacks when the mocked TMDB client times out.
 - Run `coverage run --branch --source='.' manage.py test` and `coverage report -m`. Aim for high coverage of `permissions.py`, `tmdb/client.py` and views.
 - Create test data with plain `User.objects.create_user()` and model `create()` calls in `setUpTestData`.
 
@@ -433,7 +497,7 @@ Reviewed 2026-12-10. Each item from the first draft was resolved or judged not t
 
 | # | Item | Resolution |
 |---|------|------------|
-| 1 | Django patch version (6.1.4 vs 6.1.5) | **Resolved.** Django 6.1 is installed in the project venv. Pin `Django>=6.1,<6.2`. Python 3.14.7 is supported. [Django install FAQ] |
+| 1 | Django patch version (6.1.4 vs 6.1.5) | **Resolved.** Django 6.1 is installed in the active virtual environment (`..\django-test\.venv`); this project needs its own. Pin `Django>=6.1,<6.2`. Python 3.14.7 is supported. [Django install FAQ] |
 | 2 | htmx version bundled by django-htmx | **Resolved.** django-htmx 1.29.0 serves htmx 2.0.10 by default; htmx 4 is opt-in beta. [django-htmx changelog] |
 | 3 | AniList limits/terms | **Not applicable.** The project uses TMDB only (owner's decision). |
 | 4 | Jikan and Kitsu docs | **Not applicable.** Neither will be used. |
@@ -449,3 +513,43 @@ Reviewed 2026-12-10. Each item from the first draft was resolved or judged not t
 **Remaining before implementation (setup, not research):** create a free TMDB account and API Read Access Token, and set it as the `TMDB_TOKEN` environment variable.
 
 **Technologies deliberately not used:** AniList, Jikan, Kitsu, PostgreSQL, `requests`, python-dotenv, django-guardian, django-rules, pytest-django, factory_boy, htmx 4, any JavaScript or CSS framework.
+
+---
+
+## Product decisions from the requirements interview
+
+Decided by the project owner on 2026-12-10. The technical details are in the sections above, marked **(interview)**.
+
+| # | Topic | Decision |
+|---|-------|----------|
+| 1 | Activity privacy | One setting per user: **Friends** (default) or **Only me**. It controls tracked titles and ratings. |
+| 2 | Groups and privacy | Group members always see each other's status for **titles on the shared list**, even with "Only me". |
+| 3 | Sign-up | **Username and password only**, no email. An admin resets forgotten passwords. |
+| 4 | Username capitals | Unique regardless of capitals; login and friend search ignore case; display keeps capitals. |
+| 5 | Finding friends | Type the **exact username**. No user browsing or partial search. |
+| 6 | Profiles | Read-only profile page for every user: friend actions, activity (if allowed), titles in common, visible lists. No bio or avatar. |
+| 7 | List collaborators | Owner adds **friends** directly as editor or viewer; no accept step. Members can leave. |
+| 8 | Unfriending | Removes only the friendship; shared list and group memberships stay. |
+| 9 | Group admin | Exactly **one admin**, who can't leave, only delete the group (and its shared list). |
+| 10 | Dates | `completed_at` set automatically on Completed, cleared otherwise. "Recently completed" sorts by it. |
+| 11 | Ratings | Allowed on **Completed and Dropped**. Status changes never delete a rating. |
+| 12 | TMDB outages | Only search and title detail use TMDB, with friendly fallbacks. Everything else uses local data. |
+| 13 | Name uniqueness | List and group names unique **per owner**, ignoring capitals. |
+| 14 | Account deletion | Users can't delete accounts. Admin deletion cascades; items added to others' lists stay as "added by a deleted user". |
+| 15 | Group size | **20 members** maximum, admin included. |
+| 16 | Titles in common | Titles both users marked **Completed**. Hidden if the friend's privacy is "Only me". |
+| 17 | Search structure | One view for the dropdown and the full `/search/` page. The dropdown doesn't change the address bar; Enter opens the full page. |
+
+**Assumptions made during the interview (not explicitly confirmed):**
+- Pending invites count toward the 20-member limit.
+- An "Only me" user's profile and friend card say "This user's activity is private."
+- Profiles open for any logged-in user with the URL; non-friends see only the username, "Send request" and public lists.
+- "Friends" list visibility means friends of the owner; members always see the list.
+- Every group member can add and remove any shared-list item; only the admin invites or removes members.
+- List owners can't leave or transfer a list; they can only delete it.
+- Only owners and editors can write notes.
+- "Stop tracking" deletes the `WatchEntry`; the title stays on lists.
+- Ratings are whole numbers 1–10.
+- Django's default username rules and password validators apply.
+- Length limits: names up to 100 characters; notes and descriptions up to 200.
+- Searches exclude adult content and use English (`en-US`).
