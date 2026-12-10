@@ -20,6 +20,11 @@ class WatchList(models.Model):
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL, through="ListMembership", related_name="watch_lists"
     )
+    # Set only for a watch group's shared list. Linked from the list side so that deleting
+    # a group always deletes its shared list (see IMPLEMENTATION_PLAN.md, "Models").
+    group = models.OneToOneField(
+        "groups.WatchGroup", null=True, blank=True, on_delete=models.CASCADE, related_name="shared_list"
+    )
 
     class Meta:
         constraints = [

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Groups · Watchparty{% endblock %}
+
+{# Sidebar badge with the number of pending group invites. Sent out-of-band after each action. #}
+{% partialdef badge %}
+  <span id="groups-badge" class="badge-slot" {% if oob_badge %}hx-swap-oob="true"{% endif %}>{% if group_invite_count %}<span class="badge" title="{{ group_invite_count }} pending">{{ group_invite_count }}</span>{% endif %}</span>
+{% endpartialdef %}
+
+{% partialdef groups_content %}
+  {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+
+  {% for invite in invites %}
+    <section class="card invite-card">
+      <div class="row">
+        <div class="grow">
+          <div class="eyebrow">Invite from {{ invite.invited_by.username }}</div>
+          <h3>{{ invite.group.name }}</h3>
+          {% if invite.group.description %}<p class="muted small">{{ invite.group.description }}</p>{% endif %}
+          <p class="faint small">{{ sharing_notice }}</p>
+        </div>
+        <button class="btn primary" hx-post="{% url 'groups:accept_invite' invite.pk %}" hx-target="#groups-content">Join</button>
+        <button class="btn" hx-post="{% url 'groups:decline_invite' invite.pk %}" hx-target="#groups-content">Decline</button>
+      </div>
+    </section>
+  {% endfor %}
+
+  <div class="group-cards">
+    {% for card in cards %}
+      <section class="card group-card" id="group-{{ card.group.pk }}">
+        <div class="row">
+          <h3 class="grow">{{ card.group.name }} <span class="tag role-{{ card.role }}">{{ card.role|capfirst }}</span></h3>
+          <span class="faint small">{{ card.members|length }} member{{ card.members|length|pluralize }}</span>
+        </div>
+        {% if card.group.description %}<p class="muted small">{{ card.group.description }}</p>{% endif %}
+        <div class="stack">{% for m in card.members %}<span class="avatar mini-avatar" title="{{ m.user.username }}{% if m.role == 'admin' %} (admin){% endif %}">{{ m.user.username|slice:":2"|upper }}</span>{% endfor %}</div>
+        {% if card.role == "admin" %}
+          {% if card.invitable %}
+            <form class="inline-form" hx-post="{% url 'groups:invite' card.group.pk %}" hx-target="#groups-content">
+              <select name="user" aria-label="Friend to invite">
+                {% for friend in card.invitable %}<option value="{{ friend.pk }}">{{ friend.username }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="btn small primary">Invite</button>
+            </form>
+          {% else %}
+            <p class="faint small">All your friends are members or already invited. You can only invite friends.</p>
+          {% endif %}
+        {% endif %}
+      </section>
+    {% empty %}
+      <p class="empty">No groups yet. Create one and invite your friends.</p>
+    {% endfor %}
+  </div>
+  {% if oob_badge %}{% partial badge %}{% endif %}
+{% endpartialdef %}
+
+{% block content %}
+<div class="row"><h1 class="page-title grow">Watch groups</h1><a class="btn primary" href="{% url 'groups:create' %}">+ New group</a></div>
+<div id="groups-content">{% partial groups_content %}</div>
+{% endblock %}

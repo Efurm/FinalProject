@@ -32,7 +32,7 @@ def profile_context(viewer, owner):
     context = {"owner": owner, "relationship": state, "friend_request": friend_request,
                "can_see": can_see_activity(viewer, owner),
                # Lists are governed by each list's own visibility, not the activity setting.
-               "visible_lists": visible_lists_for(viewer).filter(owner=owner).order_by("name")}
+               "visible_lists": visible_lists_for(viewer).filter(owner=owner, group__isnull=True).order_by("name")}
     if context["can_see"]:
         entries = (
             WatchEntry.objects.filter(user=owner).select_related("media_item").order_by("-updated_at")

@@ -335,3 +335,13 @@ select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); ba
 .stack { display: flex; }
 .mini-avatar { width: 22px; height: 22px; font-size: 9px; border: 2px solid var(--surface); margin-left: -6px; }
 .stack .mini-avatar:first-child { margin-left: 0; }
+
+/* --- Watch groups ------------------------------------------------------------ */
+.invite-card { border-color: var(--accent); border-style: dashed; margin-bottom: 16px; }
+.invite-card h3 { font-size: 18px; margin: 4px 0; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.group-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.group-card { display: flex; flex-direction: column; gap: 8px; }
+.group-card h3 { font-size: 16px; }
+.tag.role-admin { color: #c9b8ff; }
+.tag.role-member { color: #9fd3ff; }

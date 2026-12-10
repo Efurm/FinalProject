@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}New group · Watchparty{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>New watch group</h1>
+  <form method="post" class="form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+    <button type="submit" class="btn primary">Create group</button>
+  </form>
+</section>
+{% endblock %}

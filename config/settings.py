@@ -31,6 +31,9 @@ TMDB_BASE_URL = "https://api.themoviedb.org/3"
 # Stored title data is refreshed from TMDB after this many days (TMDB allows keeping it up to 6 months).
 MEDIA_REFRESH_DAYS = 30
 
+# Watch groups hold at most this many members, admin included (PRD story 67).
+GROUP_MAX_MEMBERS = 20
+
 
 # --- Applications ----------------------------------------------------------
 
@@ -46,6 +49,7 @@ INSTALLED_APPS = [
     "catalog",
     "core",
     "friends",
+    "groups",
     "lists",
     "tracking",
 ]

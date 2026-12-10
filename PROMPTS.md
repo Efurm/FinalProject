@@ -738,3 +738,49 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Coverage gap:** the `add_member` duplicate safety net was uncovered, and was covered with a patched pre-check test.
   - **Note:** with `DEBUG` on, the 404 page is Django's detailed development page.
 - **Commit:** "Add list collaboration, roles, visibility, and notes" (approved by the user)
+
+## Session 21: 2026-12-10: Phase 10, create watch groups and invite friends
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 10 of `IMPLEMENTATION_PLAN.md`: watch groups with a single admin and a shared list, friend invites with the sharing notice, the 20-member limit and the Groups badge.
+- **Prompt:** `/implement phase 10 and update PROMPTS.md`. The user approved the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **Database rules:** `one_admin_per_group` (partial unique), `unique_group_member`, `unique_group_name_per_creator_ci` (lowercased name) and `one_pending_invite` (partial unique; declined invites don't block). These are in the regenerated `groups 0001` migration, which hadn't been applied or committed.
+    2. **Create:** one transaction makes the group, the admin membership and a private shared `WatchList` linked through the new `WatchList.group` (migration `lists 0002`). A duplicate name shows "You already have a group with that name." The shared list stays off the Lists page because it has no list membership rows.
+    3. **The 20-member limit** (`settings.GROUP_MAX_MEMBERS`): invite counts members plus pending invites; accept re-checks members only. Both answer "This group is full (20 members)."
+  - **Built:**
+    - **Invites:** `invite` (admin only: 403 for members, 404 for outsiders; friends only, others get 400; already-member and already-pending messages; a database safety net), `accept_invite` and `decline_invite` (only the invitee, others get 404; decline keeps the row as declined).
+    - **The Groups page:** pending invites with "Invite from…", the sharing notice, and Join and Decline; then compact group cards with role tag, member avatars (admin first) and, for admins, an invite box offering only friends who aren't members or already invited. Actions swap the page content and update the sidebar badge out-of-band.
+    - **Sidebar and admin:** the `group_invite_count` in `nav_counts`, the Groups sidebar link and badge, and admin pages.
+    - **List permissions:**
+      - group members count as editors of the shared list;
+      - `visible_lists_for` includes it for group members;
+      - `editable_lists_for` leaves group lists out of the "+ List" menu for now (Phase 11 adds them);
+      - `can_manage_list` is False for a shared list, so it can't be renamed, deleted or shared apart from its group.
+
+      Profiles exclude group lists.
+  - **Tests:** 245 in total, all passing, including when run with networking cut off. Phase 10 adds:
+    - invite (notice and badge, permissions, non-friend 400, duplicate messages, invite box options, accept and decline, only the invitee, the duplicate safety net);
+    - pages (create form, empty state, POST-only, login, sidebar link, label);
+    - shared-list access (members view and edit, outsiders don't, nobody manages it directly; kept out of Lists, the menu, profiles and the dashboard; no rename or delete, and a direct delete gets 403).
+
+    Application code coverage is 100%.
+  - **Two-user browser check:** headless Chrome, with seeded friends MayaChen and SamOkafor and the stranger HanaSato.
+    - Maya created "Friday Movie Club" through the form; it was on Groups and not on Lists.
+    - The invite box offered only Sam. Sam's badge showed 1, and his invite showed the sharing notice. He joined, and the badge cleared.
+    - Hana was never offered, and a crafted POST inviting her got 400.
+    - The test data was deleted afterwards.
+- **Files created or modified:**
+  - Created: `groups/` (`apps.py`, `models.py`, `forms.py`, `views.py`, `urls.py`, `admin.py`, `migrations/0001_initial.py`, `tests/test_models.py`, `tests/test_views.py`), `lists/migrations/0002_watchlist_group.py`, `templates/groups/index.html`, `templates/groups/form.html`.
+  - Modified: `lists/models.py`, `core/permissions.py`, `core/context_processors.py`, `accounts/views.py` (profiles exclude group lists), `config/settings.py` (the app and `GROUP_MAX_MEMBERS`), `config/urls.py`, `templates/base.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **Members reach the shared list through their group membership,** not list membership rows, so the shared list never appears on Lists pages or cards.
+  - **A shared list can't be managed on its own** (`can_manage_list` is False). Deleting it separately would leave a group without its list.
+  - **Inviting happens from the Groups page cards for now.** The full group page is Phase 11.
+  - **`lists/views.py` needed no change:** the Lists page is built from list memberships, which shared lists don't have.
+- **Problems encountered and solutions:**
+  - **Behavior 2's first run errored** (`.get()` raised `DoesNotExist`). The lookups were changed to return `None`, with the same checks.
+  - **An overcomplicated test** (patching a related manager with `create=True` and an `__import__` trick) was replaced with a simple patch of `GroupInvite.objects.create`.
+  - **Avatar order:** the avatars listed the admin last (`-role` sorts descending), fixed to `role`. My first `sed` edit for this put a comment before the closing parenthesis and broke the file. That was caught immediately (the tests didn't run), fixed, compiled, and the full suite rerun.
+- **Commit:** "Add watch groups, shared lists, and friend invites" (approved by the user)

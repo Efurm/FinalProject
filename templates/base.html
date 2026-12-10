@@ -17,12 +17,11 @@
     {% with current=request.resolver_match.view_name %}
     <nav class="nav" aria-label="Main">
       <a href="{% url 'core:home' %}" class="{% if current == 'core:home' %}on{% endif %}"><span class="ic">⌂</span>Home</a>
-      {# Pages not built yet are shown dimmed and not clickable; each later phase turns its link on. #}
       <a href="{% url 'catalog:browse' %}" class="{% if current == 'catalog:browse' %}on{% endif %}"><span class="ic">▦</span>Browse</a>
       <a href="{% url 'tracking:my_titles' %}" class="{% if current == 'tracking:my_titles' %}on{% endif %}"><span class="ic">✓</span>My Titles</a>
       <a href="{% url 'lists:index' %}" class="{% if current == 'lists:index' or current == 'lists:detail' %}on{% endif %}"><span class="ic">☰</span>Lists</a>
       <a href="{% url 'friends:index' %}" class="{% if current == 'friends:index' %}on{% endif %}"><span class="ic">☺</span>Friends{% include "friends/index.html#badge" %}</a>
-      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">◉</span>Groups</span>
+      <a href="{% url 'groups:index' %}" class="{% if current == 'groups:index' %}on{% endif %}"><span class="ic">◉</span>Groups{% include "groups/index.html#badge" %}</a>
     </nav>
     {% endwith %}
 

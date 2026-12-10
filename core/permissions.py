@@ -22,14 +22,18 @@ def can_see_activity(viewer, owner):
 # Members keep access even after an unfriend.
 
 def _role(user, watchlist):
-    """The user's role on the list, or None if they aren't a member."""
+    """The user's role on the list, or None if they aren't a member.
+
+    Members of a list's watch group count as editors of its shared list (PRD story 70).
+    """
     from lists.models import ListMembership
 
     if watchlist.owner_id == user.id:
         return ListMembership.Role.OWNER
-    return (
-        ListMembership.objects.filter(watchlist=watchlist, user=user).values_list("role", flat=True).first()
-    )
+    role = ListMembership.objects.filter(watchlist=watchlist, user=user).values_list("role", flat=True).first()
+    if role is None and watchlist.group_id and is_group_member(user, watchlist.group):
+        return ListMembership.Role.EDITOR
+    return role
 
 
 def visible_lists_for(user):
@@ -42,20 +46,25 @@ def visible_lists_for(user):
     return WatchList.objects.filter(
         Q(owner=user)
         | Q(memberships__user=user)
+        | Q(group__memberships__user=user)
         | Q(visibility=WatchList.Visibility.PUBLIC)
         | Q(visibility=WatchList.Visibility.FRIENDS, owner__in=friends_of(user))
     ).distinct()
 
 
 def editable_lists_for(user):
-    """Lists `user` may add titles to (owner or editor); shown in the "+ List" menu."""
+    """Lists `user` may add titles to (owner or editor); shown in the "+ List" menu.
+
+    Group shared lists are left out for now; the group page (Phase 11) adds them.
+    """
     from django.db.models import Q
 
     from lists.models import ListMembership, WatchList
 
     return WatchList.objects.filter(
         Q(owner=user)
-        | Q(memberships__user=user, memberships__role=ListMembership.Role.EDITOR)
+        | Q(memberships__user=user, memberships__role=ListMembership.Role.EDITOR),
+        group__isnull=True,
     ).distinct()
 
 
@@ -75,5 +84,19 @@ def can_edit_list(user, watchlist):
 
 
 def can_manage_list(user, watchlist):
-    """Rename, delete, change visibility and manage members: the owner only."""
-    return watchlist.owner_id == user.id
+    """Rename, delete, change visibility and manage members: the owner only.
+
+    A group's shared list is managed through its group, never on its own (so it can't be
+    deleted or shared separately from the group).
+    """
+    return watchlist.owner_id == user.id and watchlist.group_id is None
+
+
+# --- Watch groups (PRD stories 62-76) ---
+
+def is_group_member(user, group):
+    return group.memberships.filter(user=user).exists()
+
+
+def is_group_admin(user, group):
+    return group.memberships.filter(user=user, role="admin").exists()
