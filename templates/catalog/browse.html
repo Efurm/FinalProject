@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}Browse · Watchparty{% endblock %}
+
+{# Tabs, grid and paging. Returned on its own for htmx tab and page requests. #}
+{% partialdef browse_content %}
+  <nav class="tabs" aria-label="Browse">
+    {% for value, label in tab_choices %}
+      <a href="{% url 'catalog:browse' %}?tab={{ value }}" class="{% if value == tab %}on{% endif %}" data-tab="{{ value }}"
+         hx-get="{% url 'catalog:browse' %}?tab={{ value }}" hx-target="#browse-content" hx-push-url="true">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tab == "anime" %}
+    <nav class="subtabs" aria-label="Anime type">
+      {% for value, label in anime_choices %}
+        <a href="{% url 'catalog:browse' %}?tab=anime&type={{ value }}" class="{% if value == anime_type %}on{% endif %}" data-type="{{ value }}"
+           hx-get="{% url 'catalog:browse' %}?tab=anime&type={{ value }}" hx-target="#browse-content" hx-push-url="true">{{ label }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if unavailable %}
+    <p class="notice">Browse is unavailable right now. Try again in a minute.</p>
+  {% else %}
+    <div class="poster-grid">
+      {% for title in results %}
+        <div class="poster-card">
+          <a href="{% url 'catalog:detail' title.media_type title.tmdb_id %}">
+            <img class="poster" src="{{ title.poster_path|tmdb_image:'w342' }}" alt="" loading="lazy">
+          </a>
+          <a class="poster-title" href="{% url 'catalog:detail' title.media_type title.tmdb_id %}">{{ title.title }}</a>
+          <div class="faint small">{% if title.year %}{{ title.year }} · {% endif %}{% include "core/partials/type_tag.html" %}</div>
+          {% include "core/partials/status_pill.html" with media_type=title.media_type tmdb_id=title.tmdb_id status=title.status rating=title.rating %}
+        </div>
+      {% empty %}
+        <p class="empty">Nothing to show here right now.</p>
+      {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+      <nav class="pager" aria-label="Pages">
+        {% with base=request.path|add:"?tab="|add:tab %}
+          {% if page > 1 %}
+            <a class="btn small" href="{{ base }}{% if tab == 'anime' %}&type={{ anime_type }}{% endif %}&page={{ page|add:'-1' }}"
+               hx-get="{{ base }}{% if tab == 'anime' %}&type={{ anime_type }}{% endif %}&page={{ page|add:'-1' }}" hx-target="#browse-content" hx-push-url="true">← Previous</a>
+          {% endif %}
+          <span class="faint">Page {{ page }} of {{ total_pages }}</span>
+          {% if page < total_pages %}
+            <a class="btn small" href="{{ base }}{% if tab == 'anime' %}&type={{ anime_type }}{% endif %}&page={{ page|add:'1' }}"
+               hx-get="{{ base }}{% if tab == 'anime' %}&type={{ anime_type }}{% endif %}&page={{ page|add:'1' }}" hx-target="#browse-content" hx-push-url="true">Next →</a>
+          {% endif %}
+        {% endwith %}
+      </nav>
+    {% endif %}
+  {% endif %}
+{% endpartialdef %}
+
+{% block content %}
+<section class="card">
+  <h1 class="page-title">Browse</h1>
+  <div id="browse-content">{% partial browse_content %}</div>
+</section>
+{% endblock %}

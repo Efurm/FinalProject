@@ -18,7 +18,7 @@
     <nav class="nav" aria-label="Main">
       <a href="{% url 'core:home' %}" class="{% if current == 'core:home' %}on{% endif %}"><span class="ic">⌂</span>Home</a>
       {# Pages not built yet are shown dimmed and not clickable; each later phase turns its link on. #}
-      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">▦</span>Browse</span>
+      <a href="{% url 'catalog:browse' %}" class="{% if current == 'catalog:browse' %}on{% endif %}"><span class="ic">▦</span>Browse</a>
       <a href="{% url 'tracking:my_titles' %}" class="{% if current == 'tracking:my_titles' %}on{% endif %}"><span class="ic">✓</span>My Titles</a>
       <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☰</span>Lists</span>
       <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☺</span>Friends</span>

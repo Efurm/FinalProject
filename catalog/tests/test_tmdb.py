@@ -238,3 +238,50 @@ class DetailsTests(SimpleTestCase):
         mock_get.return_value = fake_response({}, status=404)
         with self.assertRaises(tmdb.TMDBUnavailable):
             tmdb.get_movie(1)
+
+
+class BrowseClientTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_trending_drops_people_and_uses_weekly_endpoint(self, mock_get):
+        mock_get.return_value = fake_response(SEARCH_MULTI_RESPONSE)
+        data = tmdb.trending()
+        self.assertEqual(mock_get.call_args.args[0], "/trending/all/week")
+        self.assertEqual([r["media_type"] for r in data["results"]], ["movie", "tv"])
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_discover_popular_sets_media_type_and_sorts_by_popularity(self, mock_get):
+        mock_get.return_value = fake_response({"page": 1, "total_pages": 9, "results": [
+            {"id": 693134, "title": "Dune: Part Two", "release_date": "2024-02-27", "genre_ids": [878]}]})
+        data = tmdb.discover("movie")
+        path, params = mock_get.call_args.args[0], mock_get.call_args.kwargs["params"]
+        self.assertEqual(path, "/discover/movie")
+        self.assertEqual((params["sort_by"], params["include_adult"]), ("popularity.desc", "false"))
+        self.assertEqual(data["results"][0]["media_type"], "movie")
+        self.assertEqual(data["total_pages"], 9)
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_discover_anime_filters_animation_from_japan(self, mock_get):
+        mock_get.return_value = fake_response({"page": 1, "total_pages": 1, "results": [
+            {"id": 209867, "name": "Frieren", "first_air_date": "2023-09-29",
+             "genre_ids": [16], "origin_country": ["JP"]}]})
+        data = tmdb.discover_anime("tv")
+        path, params = mock_get.call_args.args[0], mock_get.call_args.kwargs["params"]
+        self.assertEqual(path, "/discover/tv")
+        self.assertEqual((params["with_genres"], params["with_origin_country"]), (16, "JP"))
+        self.assertTrue(data["results"][0]["is_anime"])
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_browse_lists_are_cached_per_type_and_page(self, mock_get):
+        mock_get.return_value = fake_response({"page": 1, "total_pages": 1, "results": []})
+        tmdb.discover("movie"); tmdb.discover("movie"); tmdb.discover("tv"); tmdb.discover("movie", 2)
+        self.assertEqual(mock_get.call_count, 3)
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_browse_failures_raise_unavailable(self, mock_get):
+        mock_get.return_value = fake_response({}, status=503)
+        for call in (tmdb.trending, lambda: tmdb.discover("tv"), lambda: tmdb.discover_anime("movie")):
+            with self.subTest(call=call), self.assertRaises(tmdb.TMDBUnavailable):
+                call()

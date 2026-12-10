@@ -256,3 +256,24 @@ p { margin: 0 0 10px; }
 .small { font-size: 12px; }
 /* Cards hold dropdown menus, so they mustn't clip them. */
 .card { overflow: visible; }
+
+/* --- Title links ----------------------------------------------------------- */
+.title-link:hover, .cw-title:hover, .poster-title:hover { color: var(--accent); }
+
+/* --- Title detail page ----------------------------------------------------- */
+.detail { display: flex; gap: 28px; padding: 24px; }
+.detail-poster { width: 240px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: var(--surface2); flex: none; }
+.detail-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.detail-title { font-size: 28px; letter-spacing: -.01em; }
+.detail-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.genres { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview { color: var(--muted); max-width: 760px; font-size: 15px; line-height: 1.6; margin: 0; }
+
+/* --- Browse ---------------------------------------------------------------- */
+.subtabs { display: flex; gap: 6px; margin: 0 0 14px; }
+.subtabs a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: 12px; }
+.subtabs a.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.poster-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-top: 6px; }
+.poster-card { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.poster-card .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: var(--surface2); display: block; }
+.poster-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -196,3 +196,16 @@ class SearchShowsStatusTests(TestCase):
         self.assertEqual(html.count('class="pill watching"'), 1)
         self.assertEqual(html.count('class="pill none"'), 2)  # The Bear (only Sam's) and the movie
         self.assertIn('hx-post="/titles/tv/126308/status/"', html)
+
+
+@patch("catalog.views.tmdb.get_configuration")
+class SearchLinksTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="MayaChen", password="Watch-party-2026!")
+
+    @patch("catalog.views.tmdb.search")
+    def test_search_rows_link_to_detail_page(self, mock_search, _config):
+        self.client.force_login(self.user)
+        mock_search.return_value = {"results": make_results(1), "page": 1, "total_pages": 1}
+        self.assertContains(self.client.get(reverse("catalog:search") + "?q=x"), 'href="/title/tv/1000/"')

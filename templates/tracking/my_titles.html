@@ -19,7 +19,7 @@
 {% partialdef row %}
   <tr id="entry-{{ entry.media_item.media_type }}-{{ entry.media_item.tmdb_id }}">
     <td class="poster-cell"><img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
-    <td><b>{{ entry.media_item.title }}</b><br>
+    <td><a class="title-link" href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}"><b>{{ entry.media_item.title }}</b></a><br>
       {% if entry.media_item.year %}<span class="faint">{{ entry.media_item.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" with title=entry.media_item %}</td>
     <td>{% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status rating=entry.rating pill_context="my_titles" %}</td>
     <td class="faint">{{ entry.updated_at|timesince }} ago</td>

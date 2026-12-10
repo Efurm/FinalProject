@@ -498,3 +498,43 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Wrong test expectations:** two new tests expected `&amp;embed=1`, but Django doesn't escape literal template text, so the page has `&embed=1` (valid HTML). The expectations were corrected.
   - **Known limitation:** on My Titles' Watching tab, marking a title Completed removes the row (it changes tab), so the automatic rating prompt isn't visible there. It opens in search results and dashboard pills, and the title can be rated on the Completed tab.
 - **Commit:** "Add ratings, completion dates, and MVP dashboard" (approved by the user)
+
+## Session 16: 2026-12-10: Phase 5, title details and Browse
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments), which delegates to `tdd`.
+- **Purpose:** Implement Phase 5 of `IMPLEMENTATION_PLAN.md`: the title detail page, outage fallbacks, the 30-day refresh and Browse with the Anime tab.
+- **Prompt:** `/implement phase 5 and update PROMPTS.md`. The user approved the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **The detail page during an outage** shows stored basics plus a notice, or a friendly page for unknown titles, and never a 500.
+    2. **Stored titles refresh after `MEDIA_REFRESH_DAYS` (30)**, and recent copies are untouched.
+    3. **Browse tabs:** All = trending, Movies and TV = popular, Anime = `discover_anime` with a TV/Movies toggle that starts on TV.
+  - **Built:**
+    - `tmdb.trending`, `discover` and `discover_anime`, all cached;
+    - `services.refresh_if_stale` and a shared `_stored_fields` helper;
+    - the full detail page: genres, runtime or seasons, the status pill and rating;
+    - Browse with tabs, the anime toggle, a poster grid with status pills, paging, `hx-push-url`, `Vary` and the outage message;
+    - title links from search, My Titles and the dashboard;
+    - the Browse sidebar link.
+  - **Tests:** 135 in total, all passing, including when run with networking cut off. That includes the outage-rule test (the dashboard, My Titles and status changes work with every TMDB function failing). Application code coverage is 100%; `check` and `makemigrations --check` are clean.
+  - **Paused:** the session hit the usage limit after the tests, and resumed once the limit reset.
+  - **Live check** with the real token, in headless Chrome driven by a throwaway DevTools script:
+    - clicking a search result opened *Shōgun*'s detail page (genres, overview, seasons), and changing its status there worked;
+    - Browse tabs All, Movies, TV and Anime each showed their own list and updated the address bar;
+    - the Anime → Movies toggle showed Japanese animated films, all 20 tagged Anime;
+    - Back returned to Anime/TV.
+  - **Outage check** (a temporary server on port 8001 with an invalid token):
+    - the tracked title showed stored basics plus the notice;
+    - an untracked title showed the friendly page;
+    - Browse showed its message;
+    - the dashboard and My Titles worked normally;
+    - the log recorded `returned 401` for each TMDB call.
+  - **Cleanup:** the temporary user and its titles were deleted afterwards.
+- **Files created or modified:**
+  - Created: `templates/catalog/detail.html`, `templates/catalog/browse.html`, `catalog/tests/test_detail.py`, `catalog/tests/test_browse.py`, `core/tests/test_outage_rule.py`.
+  - Modified: `catalog/tmdb.py`, `catalog/views.py`, `catalog/urls.py`, `catalog/services.py`, `config/settings.py` (`MEDIA_REFRESH_DAYS`), `templates/base.html`, `templates/catalog/search.html`, `templates/tracking/my_titles.html`, `templates/core/dashboard.html`, `static/css/watchparty.css`, `catalog/tests/test_tmdb.py`, `catalog/tests/test_views.py`, `PROMPTS.md`.
+- **Problems encountered and solutions:**
+  - **Detail RED:** the first run raised instead of failing, so `raise_request_exception = False` was used to observe the 500.
+  - **`timedelta` import:** a test used `timezone.timedelta`, and was changed to import `datetime.timedelta` directly.
+  - **Wrong test expectations (repeated mistake):** two tests again expected `&amp;` in literal template URLs, and were corrected.
+- **Commit:** "Add title detail page, outage fallbacks, and Browse with Anime tab" (approved by the user)

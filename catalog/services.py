@@ -1,5 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
 from . import tmdb
@@ -11,6 +12,30 @@ def _parse_date(value):
         return date.fromisoformat(value) if value else None
     except ValueError:
         return None
+
+
+def _stored_fields(details):
+    """The MediaItem fields taken from a TMDB details dict."""
+    return {
+        "title": details["title"],
+        "poster_path": details["poster_path"] or "",
+        "release_date": _parse_date(details["release_date"]),
+        "is_anime": details["is_anime"],
+        "last_fetched_at": timezone.now(),
+    }
+
+
+def refresh_if_stale(item, details):
+    """Update a stored title from fresh TMDB details if its copy is older than MEDIA_REFRESH_DAYS.
+
+    Keeps stored data well inside TMDB's 6-month limit. A recent copy isn't touched.
+    """
+    if item.last_fetched_at >= timezone.now() - timedelta(days=settings.MEDIA_REFRESH_DAYS):
+        return item
+    for field, value in _stored_fields(details).items():
+        setattr(item, field, value)
+    item.save()
+    return item
 
 
 def get_or_create_media_item(media_type, tmdb_id):
@@ -29,12 +54,6 @@ def get_or_create_media_item(media_type, tmdb_id):
     item, _ = MediaItem.objects.get_or_create(
         media_type=media_type,
         tmdb_id=tmdb_id,
-        defaults={
-            "title": details["title"],
-            "poster_path": details["poster_path"] or "",
-            "release_date": _parse_date(details["release_date"]),
-            "is_anime": details["is_anime"],
-            "last_fetched_at": timezone.now(),
-        },
+        defaults=_stored_fields(details),
     )
     return item

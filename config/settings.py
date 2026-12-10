@@ -28,6 +28,8 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 # TMDB API Read Access Token. Read only on the server; never sent to templates.
 TMDB_TOKEN = os.environ.get("TMDB_TOKEN", "")
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
+# Stored title data is refreshed from TMDB after this many days (TMDB allows keeping it up to 6 months).
+MEDIA_REFRESH_DAYS = 30
 
 
 # --- Applications ----------------------------------------------------------

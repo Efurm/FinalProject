@@ -104,6 +104,63 @@ def search(query, page=1):
     )
 
 
+BROWSE_CACHE_SECONDS = 60 * 60
+
+
+def _title_page(data, page, media_type=None):
+    """A page of TMDB results as {"results": [title dicts], "page", "total_pages"}.
+
+    media_type is given for /discover results (which don't include it); /trending
+    results carry their own and may include people, which are dropped.
+    """
+    results = []
+    for result in data.get("results", []):
+        kind = media_type or result.get("media_type")
+        if kind in WATCHABLE_MEDIA_TYPES:
+            results.append(_to_title(result, kind))
+    return {
+        "results": results,
+        "page": data.get("page", page),
+        "total_pages": data.get("total_pages", 1),
+    }
+
+
+def trending(page=1):
+    """This week's trending movies and TV shows (Browse "All"). Cached about an hour."""
+
+    def fetch():
+        return _title_page(_get("/trending/all/week", {"page": page, "language": "en-US"}), page)
+
+    return cache.get_or_set(_cache_key("trending", page), fetch, BROWSE_CACHE_SECONDS)
+
+
+def discover(media_type, page=1):
+    """Popular movies or TV shows (Browse "Movies" / "TV"). Cached about an hour."""
+
+    def fetch():
+        params = {"page": page, "sort_by": "popularity.desc", "include_adult": "false", "language": "en-US"}
+        return _title_page(_get(f"/discover/{media_type}", params), page, media_type)
+
+    return cache.get_or_set(_cache_key("discover", media_type, page), fetch, BROWSE_CACHE_SECONDS)
+
+
+def discover_anime(media_type, page=1):
+    """Popular Japanese animation, TV or movies (Browse "Anime"). Cached about an hour."""
+
+    def fetch():
+        params = {
+            "page": page,
+            "sort_by": "popularity.desc",
+            "include_adult": "false",
+            "language": "en-US",
+            "with_genres": ANIMATION_GENRE_ID,
+            "with_origin_country": "JP",
+        }
+        return _title_page(_get(f"/discover/{media_type}", params), page, media_type)
+
+    return cache.get_or_set(_cache_key("anime", media_type, page), fetch, BROWSE_CACHE_SECONDS)
+
+
 def _details(media_type, tmdb_id):
     """Movie or TV details in the simple title format, plus extra fields. Cached about 24 hours."""
 

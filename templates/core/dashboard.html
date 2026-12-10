@@ -13,9 +13,9 @@
       <div class="cw-strip">
         {% for entry in continue_watching %}
           <div class="cw-item">
-            <img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w342' }}" alt="" loading="lazy">
+            <a href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}"><img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w342' }}" alt="" loading="lazy"></a>
             <div class="cw-meta">
-              <span class="cw-title" title="{{ entry.media_item.title }}">{{ entry.media_item.title }}</span>
+              <a class="cw-title" href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}" title="{{ entry.media_item.title }}">{{ entry.media_item.title }}</a>
               <div class="row">
                 {% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status rating=entry.rating %}
                 <span class="faint small">{{ entry.updated_at|timesince }} ago</span>
@@ -39,7 +39,7 @@
     {% for entry in recently_completed %}
       <div class="row-item">
         <img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
-        <span class="grow ellipsis">{{ entry.media_item.title }}</span>
+        <a class="grow ellipsis title-link" href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}">{{ entry.media_item.title }}</a>
         {% include "core/partials/rating_badge.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id rating=entry.rating %}
         <span class="faint small">{{ entry.completed_at|timesince }} ago</span>
       </div>

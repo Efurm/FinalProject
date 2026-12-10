@@ -8,7 +8,7 @@
   <div class="result">
     <img class="poster" src="{{ title.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
     <div class="grow">
-      <b>{{ title.title }}</b><br>
+      <a class="title-link" href="{% url 'catalog:detail' title.media_type title.tmdb_id %}"><b>{{ title.title }}</b></a><br>
       {% if title.year %}<span class="faint">{{ title.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" %}
     </div>
     {% include "core/partials/status_pill.html" with media_type=title.media_type tmdb_id=title.tmdb_id status=title.status rating=title.rating %}

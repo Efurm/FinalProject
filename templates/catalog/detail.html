@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}{% if title %}{{ title.title }} · {% endif %}Watchparty{% endblock %}
+
+{% block content %}
+{% if cannot_load %}
+<section class="card">
+  <h1 class="page-title">This title can't be loaded right now</h1>
+  <p class="notice">Title information comes from TMDB, which isn't responding. Try again in a minute.</p>
+</section>
+{% else %}
+<section class="card detail">
+  <img class="detail-poster" src="{{ title.poster_path|tmdb_image:'w342' }}" alt="{{ title.title }} poster">
+  <div class="detail-body">
+    <h1 class="detail-title">{{ title.title }}</h1>
+    <div class="detail-meta">
+      {% if title.year %}<span>{{ title.year }}</span><span class="faint">·</span>{% endif %}
+      {% include "core/partials/type_tag.html" %}
+      {% if title.runtime %}<span class="faint">·</span><span>{{ title.runtime }} min</span>{% endif %}
+      {% if title.number_of_seasons %}<span class="faint">·</span><span>{{ title.number_of_seasons }} season{{ title.number_of_seasons|pluralize }}</span>{% endif %}
+    </div>
+
+    <div class="detail-actions">
+      {% include "core/partials/status_pill.html" %}
+    </div>
+
+    {% if details_unavailable %}
+      <p class="notice">Full details are unavailable right now. Try again in a minute.</p>
+    {% else %}
+      {% if title.genres %}
+        <div class="genres">{% for genre in title.genres %}<span class="tag">{{ genre }}</span>{% endfor %}</div>
+      {% endif %}
+      {% if title.overview %}<p class="overview">{{ title.overview }}</p>{% else %}<p class="empty">No overview available.</p>{% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
