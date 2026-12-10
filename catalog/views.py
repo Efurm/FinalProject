@@ -1,6 +1,8 @@
 from django.shortcuts import render
 from django.views.decorators.vary import vary_on_headers
 
+from tracking.models import WatchEntry
+
 from . import tmdb
 
 EMPTY_RESULTS = {"results": [], "page": 1, "total_pages": 1}
@@ -25,6 +27,21 @@ def _refresh_image_configuration():
         pass
 
 
+def _with_statuses(user, results):
+    """Add the user's status (or "") to each result, using one database query."""
+    tmdb_ids = [result["tmdb_id"] for result in results]
+    statuses = {
+        (media_type, tmdb_id): status
+        for media_type, tmdb_id, status in WatchEntry.objects.filter(
+            user=user, media_item__tmdb_id__in=tmdb_ids
+        ).values_list("media_item__media_type", "media_item__tmdb_id", "status")
+    }
+    return [
+        {**result, "status": statuses.get((result["media_type"], result["tmdb_id"]), "")}
+        for result in results
+    ]
+
+
 @vary_on_headers("HX-Request")
 def search(request):
     """One view for both search modes (PRD stories 16-18).
@@ -43,6 +60,7 @@ def search(request):
             unavailable = True
         else:
             _refresh_image_configuration()
+            data = {**data, "results": _with_statuses(request.user, data["results"])}
 
     template = "catalog/search.html#dropdown" if request.htmx else "catalog/search.html"
     return render(request, template, {"query": query, "unavailable": unavailable, **data})

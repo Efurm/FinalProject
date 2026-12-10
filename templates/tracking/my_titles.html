@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}My Titles · Watchparty{% endblock %}
+
+{# Status tabs with counts. Also sent out-of-band after a status change. #}
+{% partialdef tabs %}
+  <nav id="status-tabs" class="tabs" aria-label="Status" {% if oob %}hx-swap-oob="true"{% endif %}>
+    {% for status, count in counts %}
+      <a href="{% url 'tracking:my_titles' %}?status={{ status.value }}"
+         class="{% if status.value == tab %}on{% endif %}" data-status="{{ status.value }}"
+         hx-get="{% url 'tracking:my_titles' %}?status={{ status.value }}"
+         hx-target="#tab-content" hx-push-url="true">{{ status.label }} <span class="count">{{ count }}</span></a>
+    {% endfor %}
+  </nav>
+{% endpartialdef %}
+
+{# One table row. Its status menu targets the row, so the row can be updated or removed. #}
+{% partialdef row %}
+  <tr id="entry-{{ entry.media_item.media_type }}-{{ entry.media_item.tmdb_id }}">
+    <td class="poster-cell"><img class="poster" src="{{ entry.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
+    <td><b>{{ entry.media_item.title }}</b><br>
+      {% if entry.media_item.year %}<span class="faint">{{ entry.media_item.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" with title=entry.media_item %}</td>
+    <td>{% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status pill_context="my_titles" %}</td>
+    <td class="faint">{{ entry.updated_at|timesince }} ago</td>
+  </tr>
+{% endpartialdef %}
+
+{% partialdef tab_content %}
+  {% partial tabs %}
+  <table class="table">
+    {% for entry in entries %}{% partial row %}{% empty %}
+      <tr><td class="empty">Nothing here yet. Search for a title to start tracking.</td></tr>
+    {% endfor %}
+  </table>
+{% endpartialdef %}
+
+{% block content %}
+<section class="card">
+  <h1 class="page-title">My Titles</h1>
+  <div id="tab-content">{% partial tab_content %}</div>
+</section>
+{% endblock %}

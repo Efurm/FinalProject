@@ -397,3 +397,57 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Old server process:** the existing server process didn't have the new token, so it was restarted from PowerShell reading the user environment variable.
   - **`.env` file:** the secret scan found a `.env` file in the project root (created outside the session, holding `TMDB_API_KEY`). It's ignored by Git and was never committed, and the app doesn't read it. The user was told.
 - **Commit:** "Add TMDB client and search dropdown with full results page" (approved by the user)
+
+## Session 14: 2026-12-10: Phase 3, track a title
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 3 of `IMPLEMENTATION_PLAN.md`: tracking statuses, Stop tracking and the My Titles page.
+- **Prompt:** `/implement phase 3 and update prompts`. The user approved the three TDD behaviors, three adjustments to the plan, and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **`get_or_create_media_item`:** a stored title doesn't contact TMDB; a new title is created from TMDB's details; TMDB down raises `TMDBUnavailable` and creates nothing.
+    2. **`set_status`:** the first click creates the `WatchEntry`, later clicks update the same entry, and the response is the updated pill.
+    3. **My Titles:** moving a title to another status returns no row (so htmx removes it) plus the tab counts swapped in out-of-band.
+  - **Built:**
+    - **Models:** `catalog.MediaItem`, unique on (type, TMDB ID). `tracking.WatchEntry`, unique on (user, title), with the 1–10-or-empty rating check and an index on (user, status).
+    - **TMDB:** `get_movie` and `get_tv`, cached for 24 hours. The anime rule now also reads detail-format `genres`.
+    - **Endpoints:**
+      - `set_status`: 400 for an invalid status, 404 for an unknown media type (URL pattern), POST only, and a friendly "Couldn't add this title right now" when TMDB is down for a new title;
+      - `untrack`: deletes only your own entry, and on My Titles removes the row and updates the counts.
+    - **The shared status pill:** a `<details>` menu of `hx-post` buttons with Stop tracking, no custom JavaScript, plus a small `tracking_tags` template tag.
+    - **Search rows** show your status, looked up in one query.
+    - **The My Titles page:** tabs with counts, `hx-push-url` tabs, rows and an empty state.
+    - **Other:** the My Titles sidebar link is turned on, and there are admin pages for media items and watch entries.
+    - **Styles:** for menus and tabs. The dropdown stays open while the mouse is over it, and open menus inside it flow inline so they aren't cut off.
+  - **Tests:** 85 in total, all passing, including when run with networking cut off. Phase 3 adds:
+    - model rules (duplicates, the rating range);
+    - details mapping and caching;
+    - set_status rules (400, 404, 405, outage, a stored title needs no TMDB, the browser can't supply title data, the same tab returns the row);
+    - the login requirement;
+    - untrack (only your own entry, removing the row on My Titles, POST only, the menu option appearing only for tracked titles);
+    - My Titles (only your own entries, filtering, fallback, counts, the htmx fragment, `Vary`, push-url, empty state, the active sidebar link);
+    - search statuses;
+    - date edge cases and text labels.
+
+    Application code coverage is 100%.
+  - **Live check** with the real TMDB token, in headless Chrome driven by a throwaway DevTools script:
+    - set *Shōgun* to Watching from the dropdown (the pill turned blue in place, the dropdown stayed open, the address stayed `/`);
+    - tracked *Dune*, *The Bear* and *Frieren*;
+    - on My Titles, moved *Shōgun* to Completed: the row disappeared, and the counts went from Watching 2 to 1 and from Completed 1 to 2;
+    - on the Completed tab (the address updated), Stop tracking removed it;
+    - each title was saved exactly once;
+    - the temporary user and the titles it created were deleted afterwards.
+- **Files created or modified:**
+  - Created: `catalog/models.py`, `catalog/services.py`, `catalog/admin.py`, `catalog/migrations/0001_initial.py`, `catalog/tests/test_services.py`, `tracking/` (`apps.py`, `models.py`, `views.py`, `urls.py`, `admin.py`, `templatetags/tracking_tags.py`, `migrations/0001_initial.py`, `tests/test_models.py`, `tests/test_views.py`), `templates/tracking/my_titles.html`, `templates/core/partials/status_pill.html`, `templates/core/partials/status_error.html`.
+  - Modified: `catalog/tmdb.py`, `catalog/views.py`, `catalog/tests/test_tmdb.py`, `catalog/tests/test_views.py`, `templates/catalog/search.html`, `templates/base.html`, `static/css/watchparty.css`, `config/settings.py`, `config/urls.py`, `PROMPTS.md`.
+- **Important decisions (approved by the user):**
+  - **Row removal on My Titles** swaps the row for the server's response, which is empty when the title moves tab, instead of using `hx-swap="delete"`. That way picking the same status keeps the row.
+  - **The dropdown stays open while the mouse is over it,** so the updated pill is visible after a click. This is CSS only.
+  - **The anime rule reads detail-format genres,** which is needed now for `get_movie` and `get_tv`.
+  - **The search view looks up statuses from the `tracking` app** (catalog → tracking import), as the plan describes.
+- **Problems encountered and solutions:**
+  - **Behavior 1's first run errored instead of failing,** because the scaffolding called an unconfigured mock. The mock was given Dune's details from the start; the assertions were unchanged.
+  - **A fragile test** assumed a database ID of 1, and was fixed to use the created object.
+  - **Coverage gaps** in the text labels and date edge cases were filled with tests.
+  - **Two "row not found" results in the browser check** were a bug in my script: redeclaring `const q` in the page stopped the box from being cleared. The snippet was wrapped in a function and the whole flow was rerun successfully.
+- **Commit:** "Add title tracking with statuses and My Titles page" (approved by the user)

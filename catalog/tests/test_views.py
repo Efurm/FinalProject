@@ -159,3 +159,40 @@ class SearchLoginRequiredTests(TestCase):
 
     def test_logged_out_pages_have_no_search_box(self):
         self.assertNotContains(self.client.get(reverse("core:home")), 'id="search-dropdown"')
+
+
+@patch("catalog.views.tmdb.get_configuration")
+class SearchShowsStatusTests(TestCase):
+    """Search rows show the user's existing status as a pill (PRD story 27)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.utils import timezone
+
+        from catalog.models import MediaItem
+        from tracking.models import WatchEntry
+
+        cls.user = User.objects.create_user(username="MayaChen", password="Watch-party-2026!")
+        other = User.objects.create_user(username="sam", password="Watch-party-2026!")
+        shogun = MediaItem.objects.create(media_type="tv", tmdb_id=126308, title="Shōgun", last_fetched_at=timezone.now())
+        WatchEntry.objects.create(user=cls.user, media_item=shogun, status="watching")
+        bear = MediaItem.objects.create(media_type="tv", tmdb_id=136315, title="The Bear", last_fetched_at=timezone.now())
+        WatchEntry.objects.create(user=other, media_item=bear, status="completed")  # not Maya's
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    @patch("catalog.views.tmdb.search")
+    def test_rows_show_own_status_or_track(self, mock_search, _config):
+        mock_search.return_value = {
+            "results": [
+                {"media_type": "tv", "tmdb_id": 126308, "title": "Shōgun", "year": "2024", "poster_path": None, "is_anime": False},
+                {"media_type": "tv", "tmdb_id": 136315, "title": "The Bear", "year": "2022", "poster_path": None, "is_anime": False},
+                {"media_type": "movie", "tmdb_id": 126308, "title": "Same ID, a movie", "year": "2020", "poster_path": None, "is_anime": False},
+            ],
+            "page": 1, "total_pages": 1,
+        }
+        html = self.client.get(reverse("catalog:search") + "?q=x", headers={"HX-Request": "true"}).content.decode()
+        self.assertEqual(html.count('class="pill watching"'), 1)
+        self.assertEqual(html.count('class="pill none"'), 2)  # The Bear (only Sam's) and the movie
+        self.assertIn('hx-post="/titles/tv/126308/status/"', html)

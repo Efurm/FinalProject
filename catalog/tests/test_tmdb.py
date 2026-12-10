@@ -195,3 +195,46 @@ class CachingTests(SimpleTestCase):
         self.assertEqual(config["secure_base_url"], "https://image.tmdb.org/t/p/")
         self.assertEqual(tmdb.cached_configuration(), config)
         self.assertEqual(mock_get.call_count, 1)
+
+
+class DetailsTests(SimpleTestCase):
+    """get_movie / get_tv: details in the simple title format, plus extra fields."""
+
+    def setUp(self):
+        cache.clear()
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_get_tv_maps_details_and_detects_anime_from_genre_objects(self, mock_get):
+        mock_get.return_value = fake_response({
+            "id": 209867, "name": "Frieren: Beyond Journey's End", "first_air_date": "2023-09-29",
+            "poster_path": "/frieren.jpg", "overview": "An elf mage...",
+            "genres": [{"id": 16, "name": "Animation"}, {"id": 10765, "name": "Sci-Fi & Fantasy"}],
+            "origin_country": ["JP"], "original_language": "ja", "number_of_seasons": 2,
+        })
+        details = tmdb.get_tv(209867)
+        self.assertEqual(mock_get.call_args.args[0], "/tv/209867")
+        self.assertEqual(details["title"], "Frieren: Beyond Journey's End")
+        self.assertEqual(details["release_date"], "2023-09-29")
+        self.assertTrue(details["is_anime"])
+        self.assertEqual(details["genres"], ["Animation", "Sci-Fi & Fantasy"])
+        self.assertEqual(details["number_of_seasons"], 2)
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_get_movie_maps_details_and_is_cached(self, mock_get):
+        mock_get.return_value = fake_response({
+            "id": 693134, "title": "Dune: Part Two", "release_date": "2024-02-27",
+            "poster_path": "/dune.jpg", "genres": [{"id": 878, "name": "Science Fiction"}],
+            "origin_country": ["US"], "original_language": "en", "runtime": 167,
+        })
+        first = tmdb.get_movie(693134)
+        tmdb.get_movie(693134)
+        self.assertEqual(mock_get.call_args.args[0], "/movie/693134")
+        self.assertEqual((first["title"], first["year"], first["runtime"], first["is_anime"]),
+                         ("Dune: Part Two", "2024", 167, False))
+        self.assertEqual(mock_get.call_count, 1)
+
+    @patch("catalog.tmdb.httpx.Client.get")
+    def test_details_failure_raises_unavailable(self, mock_get):
+        mock_get.return_value = fake_response({}, status=404)
+        with self.assertRaises(tmdb.TMDBUnavailable):
+            tmdb.get_movie(1)

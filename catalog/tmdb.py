@@ -17,6 +17,7 @@ ANIMATION_GENRE_ID = 16
 WATCHABLE_MEDIA_TYPES = ("movie", "tv")
 
 SEARCH_CACHE_SECONDS = 10 * 60
+DETAILS_CACHE_SECONDS = 24 * 60 * 60
 CONFIGURATION_CACHE_SECONDS = 7 * 24 * 60 * 60
 CONFIGURATION_CACHE_KEY = "tmdb:configuration"
 
@@ -27,7 +28,8 @@ class TMDBUnavailable(Exception):
 
 def is_anime(result):
     """The project's anime rule: Animation genre and Japanese (origin country JP or language ja)."""
-    genres = result.get("genre_ids", [])
+    # Search results list genre IDs; detail responses list genre objects.
+    genres = result.get("genre_ids") or [genre["id"] for genre in result.get("genres", [])]
     japanese = "JP" in result.get("origin_country", []) or result.get("original_language") == "ja"
     return ANIMATION_GENRE_ID in genres and japanese
 
@@ -100,6 +102,36 @@ def search(query, page=1):
     return cache.get_or_set(
         _cache_key("search", query.lower(), page), fetch, SEARCH_CACHE_SECONDS
     )
+
+
+def _details(media_type, tmdb_id):
+    """Movie or TV details in the simple title format, plus extra fields. Cached about 24 hours."""
+
+    def fetch():
+        data = _get(f"/{media_type}/{tmdb_id}", {"language": "en-US"})
+        title = _to_title(data, media_type)
+        title.update(
+            {
+                "release_date": data.get("release_date") or data.get("first_air_date") or "",
+                "overview": data.get("overview") or "",
+                "genres": [genre["name"] for genre in data.get("genres", [])],
+                "runtime": data.get("runtime"),
+                "number_of_seasons": data.get("number_of_seasons"),
+            }
+        )
+        return title
+
+    return cache.get_or_set(_cache_key("details", media_type, tmdb_id), fetch, DETAILS_CACHE_SECONDS)
+
+
+def get_movie(tmdb_id):
+    """Details for one movie. Raises TMDBUnavailable on failure."""
+    return _details("movie", tmdb_id)
+
+
+def get_tv(tmdb_id):
+    """Details for one TV show. Raises TMDBUnavailable on failure."""
+    return _details("tv", tmdb_id)
 
 
 def get_configuration():

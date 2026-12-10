@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "accounts",
     "catalog",
     "core",
+    "tracking",
 ]
 
 MIDDLEWARE = [

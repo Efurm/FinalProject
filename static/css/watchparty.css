@@ -202,3 +202,32 @@ p { margin: 0 0 10px; }
 .page-title { font-size: 18px; margin-bottom: 12px; }
 .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .notice { color: var(--planned); background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+
+/* --- Status pill menu (shared) -------------------------------------------- */
+.status-pill { position: relative; flex: none; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 170px;
+  background: #20232f; border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+}
+.menu-list .menu-item { display: flex; align-items: center; gap: 8px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.dot.watching { background: var(--watching); }
+.dot.planned { background: var(--planned); }
+.dot.completed { background: var(--completed); }
+.dot.dropped { background: var(--dropped); }
+.status-error { color: var(--dropped); font-size: 12px; }
+/* Inside the scrolling dropdown, open menus flow inline so they aren't clipped. */
+.search-dropdown .menu-list { position: static; box-shadow: none; margin-top: 6px; }
+/* Keep the dropdown open while the mouse is over it, e.g. after picking a status. */
+.search:hover .search-dropdown:not(:empty) { display: block; }
+
+/* --- Status tabs (My Titles) ---------------------------------------------- */
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; background: var(--bg); padding: 4px; border-radius: 10px; width: max-content; }
+.tabs a { padding: 6px 12px; border-radius: 7px; color: var(--muted); font-weight: 600; font-size: 13px; }
+.tabs a.on { background: var(--surface2); color: var(--text); }
+.tabs .count { color: var(--faint); font-weight: 500; margin-left: 2px; }
+.poster-cell { width: 44px; }
+.poster-cell .poster { width: 32px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--surface2); }
