@@ -258,3 +258,45 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - Work done before that conversation is noted as unrecorded.
 - **Problems encountered and solutions:** None.
 - **Commit:** "Add implementation plan, CLAUDE.md, and session log" (Sessions 8–10 committed together)
+
+## Session 11: 2026-12-10: Phase 0, project foundation
+
+- **Claude skills used:** `tdd` (invoked), with the `/implement` steps followed as adjusted by `CLAUDE.md`.
+- **Purpose:** Implement Phase 0 of `IMPLEMENTATION_PLAN.md`: project setup, custom user model and base layout.
+- **Prompt:** Summary: begin implementation Phase 0. Read `CLAUDE.md` and `IMPLEMENTATION_PLAN.md` first, use the implement and tdd skills, and complete only the foundation phase. That covers Django setup, the database per `RESEARCH.md`, templates and static files, the base layout, htmx, initial navigation, environment variables and the development server. Follow TDD, run checks, verify in the browser, update `PROMPTS.md`, then explain the results and wait for approval. The first version of the prompt said "Phase 1"; the user corrected it to Phase 0.
+- **Work completed:**
+  - Created the project `.venv`, installed Django 6.1.4, django-htmx 1.29.0, httpx 0.29.0 and coverage 7.18.0, and pinned them in `requirements.txt`.
+  - Created the `config` project and the `core` and `accounts` apps.
+  - **TDD.** The user approved three behaviors and each test at RED, and each went red → green:
+    1. the database rejects usernames that differ only in capitals;
+    2. `get_by_natural_key` ignores capitals;
+    3. the public pages render in the shared layout with htmx 2, the CSRF `hx-headers` and the exact TMDB notice.
+  - **Other tests:**
+    - the custom user model and the first migration;
+    - privacy defaults to Friends;
+    - capitals are kept;
+    - the admin list, edit and password-reset pages;
+    - the admin site rejects a lookalike username with a form error.
+  - **Checks:** `check` and `makemigrations --check` are clean, and all 11 tests pass. Coverage is 100% for application code; the only uncovered lines are `asgi.py`, `wsgi.py`, `manage.py` and two fallback lines in a test.
+  - **Browser:** ran `runserver`, confirmed `/`, `/about/`, the CSS and the htmx script return 200 and `/admin/` redirects to login, and checked headless Chrome screenshots of home and about.
+- **Files created or modified:**
+  - Created:
+    - `requirements.txt`, `manage.py`;
+    - `config/` (`settings.py`, `urls.py`, `asgi.py`, `wsgi.py`, `__init__.py`);
+    - `core/` (`apps.py`, `views.py`, `urls.py`, `tests/test_views.py`);
+    - `accounts/` (`models.py`, `managers.py`, `admin.py`, `apps.py`, `migrations/0001_initial.py`, `tests/test_models.py`, `tests/test_admin.py`);
+    - `templates/base.html`, `templates/core/home.html`, `templates/core/about.html`;
+    - `static/css/watchparty.css`.
+  - Modified: `PROMPTS.md`.
+  - Not tracked by Git: `.venv/`, `db.sqlite3`, `.coverage`.
+- **Important decisions:**
+  - **Secret key:** the secret key Django generated was removed. `SECRET_KEY` comes from `DJANGO_SECRET_KEY`, with a public development-only placeholder as the fallback. `DEBUG` comes from `DJANGO_DEBUG` (on by default) and `TMDB_TOKEN` from the environment.
+  - **Hosts:** `ALLOWED_HOSTS` is `localhost` and `127.0.0.1`.
+  - **Navigation:** the five navigation links for pages not built yet are dimmed and not clickable, as planned. No account menu yet; that comes in Phase 1.
+  - **Removed scaffolding:** the default files from `startapp` that the plan doesn't use (`core/models.py`, `core/admin.py`, `core/migrations/`, `accounts/views.py`, single-file `tests.py`).
+  - **The first migration:** `0001_initial` was regenerated during TDD to include the case-insensitive rule before it was ever applied or committed.
+- **Problems encountered and solutions:**
+  - **Migration cut off:** piping `migrate` into `head` cut it off partway, so `accounts.0001` showed as unapplied. Reran `migrate` without the pipe.
+  - **Wrong URL name:** the admin password-reset URL name was guessed wrongly. Django's source shows it's `auth_user_password_change` even for custom user models, so the test was fixed.
+  - **Muddled assertion:** the first draft of one admin test had a muddled assertion, replaced with a clear separate test before running.
+- **Commit:** "Set up Django project, custom user model, and base layout" (approved by the user)

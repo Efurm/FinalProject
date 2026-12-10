@@ -1,0 +1,51 @@
+{% load static django_htmx %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Watchparty{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/watchparty.css' %}">
+  {% htmx_script %}
+</head>
+{# The CSRF token travels with every htmx request (see CLAUDE.md, "Security requirements"). #}
+<body hx-headers='{"x-csrftoken": "{{ csrf_token }}"}'>
+<div class="shell">
+
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'core:home' %}">Watch<b>party</b></a>
+
+    {% with current=request.resolver_match.view_name %}
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'core:home' %}" class="{% if current == 'core:home' %}on{% endif %}"><span class="ic">⌂</span>Home</a>
+      {# Pages not built yet are shown dimmed and not clickable; each later phase turns its link on. #}
+      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">▦</span>Browse</span>
+      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">✓</span>My Titles</span>
+      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☰</span>Lists</span>
+      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☺</span>Friends</span>
+      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">◉</span>Groups</span>
+    </nav>
+    {% endwith %}
+
+    <div class="spacer"></div>
+    {% block account %}{% endblock %}
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      {% block topbar %}{# The search box arrives in Phase 2. #}{% endblock %}
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <footer class="foot">
+      <a href="{% url 'core:about' %}">About Watchparty</a>
+      <span class="grow"></span>
+      {# Placeholder until the official TMDB logo SVG is added (Phase 12). #}
+      <span class="tmdb-mark" title="TMDB">TMDB</span>
+      <span>Watchparty uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span>
+    </footer>
+  </main>
+
+</div>
+</body>
+</html>
