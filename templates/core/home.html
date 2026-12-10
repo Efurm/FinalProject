@@ -3,11 +3,24 @@
 {% block title %}Watchparty: track what you watch, together{% endblock %}
 
 {% block content %}
+{% if user.is_authenticated %}
+<div class="grid">
+  {# Placeholder until the real dashboard arrives in Phase 4. #}
+  <section class="card s3 hero">
+    <h1>Welcome back, {{ user.username }}</h1>
+    <p>Your dashboard is on its way. Soon you'll be able to search for titles and track what you watch here.</p>
+  </section>
+</div>
+{% else %}
 <div class="grid">
   <section class="card s3 hero">
     <h1>Watch<b>party</b></h1>
     <p>Track the movies, TV shows and anime you watch, see what your friends are into,
        build watch lists together and plan what your group watches next.</p>
+    <div class="row hero-actions">
+      <a class="btn primary" href="{% url 'accounts:signup' %}">Create an account</a>
+      <a class="btn" href="{% url 'accounts:login' %}">Log in</a>
+    </div>
   </section>
 
   <section class="card feature">
@@ -28,4 +41,5 @@
     <p>Build lists together, and keep a shared list for your group showing who has watched what.</p>
   </section>
 </div>
+{% endif %}
 {% endblock %}

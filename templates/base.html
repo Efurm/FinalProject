@@ -27,7 +27,26 @@
     {% endwith %}
 
     <div class="spacer"></div>
-    {% block account %}{% endblock %}
+    {% if user.is_authenticated %}
+      <details class="account">
+        <summary>
+          <span class="avatar" aria-hidden="true">{{ user.username|slice:":2"|upper }}</span>
+          <span class="grow"><b class="account-name">{{ user.username }}</b><br><span class="faint">Account ▾</span></span>
+        </summary>
+        <div class="account-menu">
+          {# Logout is POST-only (Django 5.0+). #}
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="menu-item danger">Log out</button>
+          </form>
+        </div>
+      </details>
+    {% else %}
+      <div class="account-guest">
+        <a class="btn primary" href="{% url 'accounts:signup' %}">Sign up</a>
+        <a class="btn" href="{% url 'accounts:login' %}">Log in</a>
+      </div>
+    {% endif %}
   </aside>
 
   <main class="main">

@@ -123,3 +123,46 @@ p { margin: 0 0 10px; }
   font-weight: 800; font-size: 11px; letter-spacing: .06em;
   background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f;
 }
+
+/* --- Account area (sidebar) ----------------------------------------------- */
+.account { position: relative; }
+.account summary {
+  list-style: none; display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 10px; background: var(--surface); cursor: pointer;
+}
+.account summary::-webkit-details-marker { display: none; }
+.account summary:hover { background: var(--surface2); }
+.account-name { word-break: break-all; }
+.avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none;
+  border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 12px;
+}
+.account-menu {
+  position: absolute; bottom: calc(100% + 6px); left: 0; right: 0;
+  background: #20232f; border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+}
+.menu-item { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; }
+.menu-item:hover { background: var(--surface2); }
+.menu-item.danger { color: var(--dropped); }
+.account-guest { display: flex; gap: 8px; }
+.account-guest .btn { flex: 1; text-align: center; }
+
+/* --- Forms ---------------------------------------------------------------- */
+.auth-card { max-width: 440px; padding: 24px; }
+.auth-card h1 { font-size: 22px; margin-bottom: 6px; }
+.form { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.field label { display: block; font-weight: 600; margin-bottom: 6px; }
+.field input {
+  width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; outline: none;
+}
+.field input:focus { border-color: var(--accent); }
+.help { color: var(--faint); font-size: 12px; margin-top: 6px; }
+.help ul { margin: 4px 0 0; padding-left: 18px; }
+.field-errors, .form-errors { color: var(--dropped); font-size: 13px; margin-top: 6px; }
+.field-errors ul, .form-errors ul { margin: 0; padding-left: 18px; }
+.form .btn { align-self: flex-start; padding: 8px 18px; }
+.switch { margin-top: 14px; }
+.switch a { color: var(--accent); }
+.hero-actions { margin-top: 14px; }

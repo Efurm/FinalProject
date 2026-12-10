@@ -300,3 +300,50 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Wrong URL name:** the admin password-reset URL name was guessed wrongly. Django's source shows it's `auth_user_password_change` even for custom user models, so the test was fixed.
   - **Muddled assertion:** the first draft of one admin test had a muddled assertion, replaced with a clear separate test before running.
 - **Commit:** "Set up Django project, custom user model, and base layout" (approved by the user)
+
+## Session 12: 2026-12-10: Phase 1, sign up, log in, log out
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner instead of pytest and ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 1 of `IMPLEMENTATION_PLAN.md`: accounts and access.
+- **Prompt:** `/implement phase 1 and update PROMPTS.md when done`
+- **Work completed:**
+  - **TDD.** The user approved three behaviors and each test:
+    1. **Login ignores capitals.** The test passed as soon as the login URL existed, because Phase 0's case-insensitive `get_by_natural_key` already provides it. To show the test can fail, I temporarily put back an exact-match lookup: the test failed (`None != '1'`), and passed again once the code was restored. The user approved keeping it with no new code.
+    2. **Sign-up refuses lookalike usernames** with "That username is taken" and creates no user. RED, then GREEN through `Meta.error_messages` on `SignUpForm`.
+    3. **Login is required by default** (using a test-only URL file with an ordinary page), while home, about, sign-up and login stay public. RED (200 ≠ 302), then GREEN with `LoginRequiredMiddleware` and `@login_not_required`.
+  - **Built:**
+    - the sign-up view (logs in, then redirects home);
+    - Django's `LoginView` and `LogoutView` under `/accounts/`;
+    - the login settings;
+    - the sidebar account area: username and a POST logout menu when logged in, Sign up and Log in when logged out;
+    - "Welcome back, {username}" on the home page;
+    - form styles.
+  - **Other tests:**
+    - valid sign-up, an exact duplicate, mismatched and weak passwords, and that the form has only username and two passwords (no email);
+    - a wrong password, and the default login redirect;
+    - POST logout works and GET logout returns 405;
+    - the sidebar shows the username's capitals and the logout form, or the logged-out links.
+  - **Checks:** `check` and `makemigrations --check` are clean, all 25 tests pass, and application code coverage is 100%.
+  - **Live check:** restarted `runserver` and ran the full flow with curl:
+    - sign-up, then "Welcome back";
+    - GET logout returns 405, and POST logout works;
+    - lowercase login works;
+    - a lookalike sign-up shows "That username is taken";
+    - `/admin/` goes to the admin login page.
+
+    I also took screenshots of the sign-up and login pages. The throwaway `BrowserCheck` user was deleted from the development database afterwards.
+- **Files created or modified:**
+  - Created: `accounts/forms.py`, `accounts/views.py`, `accounts/urls.py`, `accounts/tests/test_auth.py`, `accounts/tests/urls_login_required.py` (test-only), `templates/accounts/signup.html`, `templates/registration/login.html`.
+  - Modified: `config/settings.py`, `config/urls.py`, `core/views.py`, `templates/base.html`, `templates/core/home.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **The error message:** the PRD's username message is set through the form's `error_messages` for the `unique` code, so exact duplicates and capitals-only lookalikes both get "That username is taken."
+  - **Extra files beyond the plan's list:**
+    - `static/css/watchparty.css`, for form and account-menu styles;
+    - a test-only URL file, `accounts/tests/urls_login_required.py`.
+  - **A link the plan didn't specify:** the login page links to sign-up, to match the sign-up page's link to login.
+- **Problems encountered and solutions:**
+  - **No RED for behavior 1:** it never went red because the behavior already existed from Phase 0. Instead of weakening the test or inventing work, a temporary-break check confirmed the test catches the bug. The user approved.
+  - **Old code on the server:** the Phase 0 server ran without auto-reload and served old code, so it was stopped and restarted.
+  - **A browser step that couldn't work as written:** the plan's step 4 ("a made-up protected URL redirects to login") can't work in Phase 1. Unknown URLs return 404, and `/admin/` uses the admin's own login. The test covers the redirect with a test-only page, and the user was told.
+  - **A loose assertion:** one assertion allowed an extra `usable_password` field. The form's real fields were checked and the test was made exact.
+- **Commit:** "Add sign up, case-insensitive login, and logout" (approved by the user)
