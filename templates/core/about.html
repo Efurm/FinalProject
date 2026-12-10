@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}About · Watchparty{% endblock %}
 
@@ -11,7 +12,7 @@
   <p>Watchparty is a non-commercial student project.</p>
 
   <h2>Movie and TV data</h2>
-  <p><span class="tmdb-mark">TMDB</span></p>
+  <p><img class="tmdb-logo about-logo" src="{% static 'img/tmdb-logo.svg' %}" alt="TMDB logo" width="78" height="56"></p>
   <p>Title information and images come from The Movie Database (TMDB).
      Watchparty uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
 </section>

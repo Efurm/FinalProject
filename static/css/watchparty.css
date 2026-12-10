@@ -43,13 +43,12 @@ p { margin: 0 0 10px; }
 .brand { font-size: 20px; font-weight: 800; padding: 0 10px 18px; letter-spacing: -.02em; }
 .brand b { color: var(--accent); }
 
-.nav a, .nav .nav-soon {
+.nav a {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 12px; border-radius: 8px; color: var(--muted); font-weight: 550;
 }
 .nav a:hover { background: var(--surface); color: var(--text); }
 .nav a.on { background: var(--surface2); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
-.nav .nav-soon { opacity: .4; cursor: not-allowed; }
 .nav .ic { width: 16px; text-align: center; }
 .nav .badge { margin-left: auto; }
 .sidebar .spacer { flex: 1; }
@@ -118,11 +117,8 @@ p { margin: 0 0 10px; }
 /* --- Footer --------------------------------------------------------------- */
 .foot { display: flex; align-items: center; gap: 14px; color: var(--faint); font-size: 12px; padding: 28px 0 8px; margin-top: auto; }
 .foot a { color: var(--muted); text-decoration: underline; }
-.tmdb-mark {
-  display: inline-flex; align-items: center; height: 18px; padding: 0 8px; border-radius: 4px;
-  font-weight: 800; font-size: 11px; letter-spacing: .06em;
-  background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f;
-}
+.tmdb-logo { height: 20px; width: auto; display: block; }
+.tmdb-logo.about-logo { height: 56px; }
 
 /* --- Account area (sidebar) ----------------------------------------------- */
 .account { position: relative; }

@@ -26,3 +26,6 @@ class PublicPagesUseSharedLayoutTests(TestCase):
                     content, r"<body[^>]*hx-headers='\{\"x-csrftoken\": \"[^\"]+\"\}'"
                 )
                 self.assertIn(TMDB_NOTICE, content)
+                # Phase 12: the official TMDB logo replaces the placeholder (PRD story 77).
+                self.assertIn('<img class="tmdb-logo" src="/static/img/tmdb-logo.svg" alt="TMDB logo"', content)
+                self.assertNotIn('class="tmdb-mark"', content)

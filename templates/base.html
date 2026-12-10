@@ -71,8 +71,8 @@
     <footer class="foot">
       <a href="{% url 'core:about' %}">About Watchparty</a>
       <span class="grow"></span>
-      {# Placeholder until the official TMDB logo SVG is added (Phase 12). #}
-      <span class="tmdb-mark" title="TMDB">TMDB</span>
+      {# Official TMDB logo (themoviedb.org/about/logos-attribution), kept smaller than our brand. #}
+      <img class="tmdb-logo" src="{% static 'img/tmdb-logo.svg' %}" alt="TMDB logo" width="28" height="20">
       <span>Watchparty uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span>
     </footer>
   </main>

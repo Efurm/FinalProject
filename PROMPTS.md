@@ -831,3 +831,38 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
 - **Problems encountered and solutions:**
   - **A superseded Phase 10 test:** its assertion said the shared list was *not* in the "+ List" menu, which Phase 10 described as temporary. It was updated to the Phase 11 rule (shown, marked as a group list), and its dashboard check was narrowed to the Lists card, since the new Groups card rightly shows the group's name.
 - **Commit:** "Add group page, member grid, and membership management" (approved by the user)
+
+## Session 23: 2026-12-10: Phase 12, finishing, user-deletion rules and full verification
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 12 of `IMPLEMENTATION_PLAN.md`: the official TMDB logo, the user-deletion rules, the coverage review, cleanup and a walkthrough of all 77 PRD stories.
+- **Prompt:** `/implement phase 12 and update PROMPTS.md`. The user agreed this phase has no TDD behaviors (it's verification, and the deletion rules already exist in the models), and downloaded the official logo by hand because TMDB's site refuses automated downloads.
+- **Work completed:**
+  - **The user-deletion integration test** (`core/tests/test_user_deletion.py`). It deletes a user who has:
+    - tracked titles;
+    - friendships in both directions and a pending request;
+    - an owned list with a member;
+    - editor rights on another list, where they added an item with a note;
+    - an administered group with a member, a shared-list item and a pending invite;
+    - membership of a second group and an invite received to a third.
+
+    Their entries, friendships, memberships, invites, owned list and administered group (with its shared list) all go. Other people's data and the stored titles stay. The item they added elsewhere keeps its note, gets a null `added_by`, and the list page shows "added by a deleted user". **The test passed at once**, as expected. To prove it can fail, `ListItem.added_by` was temporarily switched from `SET_NULL` to `CASCADE`: the test failed, and the file was restored (`makemigrations --check` clean).
+  - **The official TMDB logo** (`static/img/tmdb-logo.svg`, downloaded by the user and checked for scripts, event handlers and outside links: none). It replaces the placeholder in the footer (20px tall, against the brand's 47px) and on the About page. The layout test now checks for the logo and that the placeholder is gone.
+  - **Cleanup:**
+    - removed the leftover dimmed-navigation CSS (`nav-soon`), since all six links are live;
+    - found no `print`, `breakpoint` or `pdb` in application code;
+    - found no unused templates. `registration/login.html` looked unused to a text search, but it's Django's `LoginView` default and is used.
+  - **`DEBUG` check:** ran the app with `DJANGO_DEBUG=0`. Pages and 404s work without tracebacks. Static files aren't served with `DEBUG` off, which is Django's normal behavior and only matters for a real deployment (it would need `collectstatic` plus a web server or a static-files package). Nothing was changed for this.
+  - **Coverage:** 263 tests pass offline. Permissions, the TMDB client, both `services.py` modules and every view are at 100% line and branch coverage, so no gap-filling tests were needed.
+  - **Walkthrough of stories 1–77** (real TMDB token, headless Chrome driven by a throwaway DevTools script). The script used real sign-ups, the admin site and in-page requests carrying the session and CSRF token. Accounts: MayaChen, SamOkafor, PriyaPatel, a stranger HanaSato and a temporary admin. **Every story passed:** 115 checks, plus a second copy of the app running with an invalid token for stories 23–25.
+    - Highlights: the admin reset Priya's password (her old session was signed out), and the admin deleted Sam, leaving his list item as "added by a deleted user."
+    - Failures during the run were all mistakes in the script, and each was fixed and rerun: a stale session after the password reset, apostrophes escaped in raw HTML, a guessed "+ List" menu URL (which had made one check pass without proving anything), a note inside an edit box, and a pattern for the open rating picker.
+    - All test data (18 users, 5 titles, 48 sessions) was deleted afterwards.
+- **Files created or modified:**
+  - Created: `core/tests/test_user_deletion.py`, `static/img/tmdb-logo.svg`.
+  - Modified: `templates/base.html`, `templates/core/about.html`, `static/css/watchparty.css`, `core/tests/test_views.py`, `PROMPTS.md`.
+- **Important decisions:**
+  - **No TDD behaviors this phase** (agreed with the user). Proving the deletion test can fail stands in for the RED step.
+  - **No change for serving static files without `DEBUG`.** That would need a new package (ask first) and is out of scope for a local student project.
+- **Problems encountered and solutions:** none in the app. The walkthrough found no bugs, so no fixes or fix tests were needed.
+- **Commit:** "Add TMDB attribution, user deletion tests, and final verification" (approved by the user)
