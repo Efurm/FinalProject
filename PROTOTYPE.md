@@ -4,6 +4,18 @@
 **File:** `prototypes/dashboard.html`, a throwaway standalone prototype and not production code.
 **Question it answers:** *Which of three structurally different dashboard layouts should set Watchparty's UI convention (navigation, page shell, density, and where each feature lives)?*
 
+## Chosen direction: Version A, "Control Room"
+
+**Decided 2026-12-10 by the project owner.** Version A becomes Watchparty's UI convention. Later pages should copy its:
+
+- **Page shell:** a fixed left sidebar holding the brand, the six navigation links with pending-count badges, and the account menu at the bottom. The main content area has a top bar with the search box and primary actions ("+ New list", "+ New group").
+- **Search:** a dropdown of results under the top-bar search box, so search works from any page without leaving it.
+- **Layout and density:** content in bordered cards on a grid, with compact tables for lists of titles (small poster, title, year and type, status, rating, actions).
+- **Pending items:** friend requests and group invites appear at the top of their own sections (Friends, Watch groups), not in a combined inbox.
+- **Accent color:** violet (`#8b6cff`), used with the dark theme and the status colors.
+
+Versions B and C stay in the file for reference only.
+
 ## How to open it
 
 Double-click `prototypes/dashboard.html`. It opens in any desktop browser with no server or install needed. You need an internet connection only to load the poster images.
@@ -73,19 +85,30 @@ These hold in all three versions, so they're settled whichever layout is chosen:
 
 ## Remaining design questions
 
-1. **Which version, or which combination?** This is the main decision. Combinations are fine, for example "A's sidebar with B's poster rows" or "C's Inbox in A's layout."
+Choosing Version A settled four of the original ten questions:
+
+- **Which version?** Version A (see "Chosen direction").
+- **Where pending items go:** inside their own sections.
+- **How search results appear:** a dropdown under the top bar.
+- **Accent color:** violet.
+
+B's banner artwork question no longer applies.
+
+Still open:
+
+1. *(Resolved: Version A.)*
 2. **Can friends see each other's tracking?** The friends section and the group grid both show other users' statuses. The PRD never says whether a user's `WatchEntry` rows are visible to friends, or whether there's a privacy setting. This needs a decision before the models are built.
-3. **Where do pending requests and invites live?** Inside their own sections (A and B) or in one combined Inbox (C)?
+3. *(Resolved: inside their own sections, as in A.)*
 4. **Duplicate "Watching" content.** "Continue watching" and the "My titles" tab both start on Watching, so the same titles appear twice on first load. Should the tabs default to Planned, or should the dashboard drop the tabs and link to the My Titles page?
-5. **How should search results appear?** Dropdown (A), full-width panel (B) or inline below the box (C)? This also decides whether search on the dashboard is the same view as the `/search` page.
+5. *(Resolved: dropdown under the top bar.)* Still to decide: whether the dropdown and the full `/search` page share one view and template, as the htmx plan in RESEARCH.md assumes.
 6. **What does a brand-new user see?** No empty dashboard was prototyped: zero titles, friends, lists and groups. New users see this first.
 7. **Group grid limits.** What happens with more than about 6 members or a long shared list: scrolling, a cap, or only the first N items?
-8. **Banner artwork (B only).** B blurs a poster for its banner. Real backdrop images would look better, but would mean storing `backdrop_path` on `MediaItem` too.
-9. **One accent color.** Each version uses a different accent (violet, amber, teal) to make the versions easier to tell apart. The final app needs one.
-10. **Other pages are not designed yet:** title detail, Browse with All/Movies/TV/Anime tabs, the full list page and the full group page. They should copy the chosen version's page structure.
+8. *(No longer applies: B's banner isn't used.)*
+9. *(Resolved: violet.)*
+10. **Other pages are not designed yet:** title detail, Browse with All/Movies/TV/Anime tabs, the full list page and the full group page. They should use Version A's sidebar shell and card/table style.
 
 ## Follow-ups
 
 - **TMDB logo:** themoviedb.org/about/logos-attribution blocks automated downloads, so the footer uses a styled "TMDB" placeholder. Download an official SVG by hand for the real app.
 - **TMDB credentials:** the key shared during this session is the v3 API key. RESEARCH.md recommends the API Read Access Token, which is on the same TMDB settings page. Either one goes in the `TMDB_TOKEN` environment variable, never in code. Because the key appeared in a chat transcript, regenerating it is optional but sensible.
-- When the prototype has answered question 1, record the chosen direction here. Then delete `prototypes/` or keep it as a reference; it is not part of the app.
+- The chosen direction (Version A) is recorded above. Keep `prototypes/` as a visual reference while building the real templates; it is not part of the app.
