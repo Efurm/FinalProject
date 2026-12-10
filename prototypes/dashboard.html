@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchparty · Dashboard prototype</title>
+<!--
+  THROWAWAY PROTOTYPE — not production code.
+  Purpose: compare three structurally different dashboard layouts for Watchparty.
+  All data is in-memory sample data and resets on reload. No backend, no API calls.
+  Poster images load from TMDB's public image server (no API key in this file).
+  Switch variants with the bar at the bottom or the ← / → keys.
+-->
+<style>
+/* ============ Shared tokens (dark theme) ============ */
+:root{
+  --bg:#0d0e12; --surface:#161821; --surface2:#1e2130; --line:#2a2e40;
+  --text:#ecedf2; --muted:#9ba1b5; --faint:#6b7186;
+  --watching:#4ea1ff; --planned:#b3b9c9; --completed:#3ecf8e; --dropped:#ff7a7a;
+  --star:#ffcc4d;
+  --accent:#8b6cff; --accent-ink:#fff;
+  --radius:12px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);min-width:1280px}
+body{font-size:14px;line-height:1.45;padding-bottom:72px}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+img.poster{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--surface2)}
+h1,h2,h3{margin:0;font-weight:650}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* status pill */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;
+  border:1px solid currentColor;white-space:nowrap;background:rgba(255,255,255,.02)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.watching{color:var(--watching)} .pill.planned{color:var(--planned)}
+.pill.completed{color:var(--completed)} .pill.dropped{color:var(--dropped)}
+.pill.none{color:var(--muted);border-style:dashed}.pill.none::before{content:"+";background:none;width:auto;height:auto}
+.pill:hover{filter:brightness(1.2)}
+.stars{color:var(--star);font-weight:700;font-size:12px;padding:2px 6px;border-radius:6px;background:rgba(255,204,77,.1)}
+.type{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.type.anime{color:#ff8fd0}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--dropped);color:#16070a;font-size:11px;font-weight:800}
+.tag{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.tag.role-owner,.tag.role-admin{color:#c9b8ff}
+.tag.role-editor,.tag.role-member{color:#9fd3ff}
+.tag.role-viewer{color:var(--muted)}
+.avatar{display:inline-grid;place-items:center;border-radius:50%;font-weight:700;color:#0d0e12;flex:none}
+.stack{display:flex}.stack .avatar{border:2px solid var(--surface);margin-left:-8px}.stack .avatar:first-child{margin-left:0}
+.btn{padding:6px 12px;border-radius:8px;font-weight:600;font-size:13px;background:var(--surface2);border:1px solid var(--line)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.small{padding:3px 9px;font-size:12px}
+.icon-btn{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:var(--surface2);color:var(--text)}
+.empty{color:var(--faint);padding:14px 0;font-style:italic}
+
+/* search (base) */
+.search{position:relative}
+.search input{width:100%;padding:10px 14px 10px 38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;outline:none}
+.search input:focus{border-color:var(--accent)}
+.search .glass{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.search .spin{position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;display:none}
+.search.loading .spin{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+#results:empty,.b-top #results:empty{display:none}
+.result{display:flex;gap:12px;align-items:center;padding:8px;border-radius:10px}
+.result:hover{background:var(--surface2)}
+.result img.poster{width:40px;border-radius:5px}
+
+/* group grid (shared) */
+.ggrid{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+.ggrid th,.ggrid td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.ggrid th{font-weight:600;color:var(--muted);font-size:11px}
+.ggrid td.t{display:flex;align-items:center;gap:8px}
+.ggrid td.t img{width:24px;border-radius:3px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
+.dot.watching{background:var(--watching)}.dot.planned{background:var(--planned)}
+.dot.completed{background:var(--completed)}.dot.dropped{background:var(--dropped)}.dot.none{border:1px dashed var(--faint)}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:5px}
+
+/* footer (shared content) */
+.foot{display:flex;align-items:center;gap:14px;color:var(--faint);font-size:12px;padding:28px 0 8px}
+.tmdb-mark{display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:4px;font-weight:800;font-size:11px;letter-spacing:.06em;
+  background:linear-gradient(90deg,#90cea1,#01b4e4);color:#0d253f}
+.foot a{color:var(--muted);text-decoration:underline}
+
+/* ============ Popover menu + toast (shared) ============ */
+#menu{position:absolute;z-index:60;min-width:200px;background:#20232f;border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:none}
+#menu.open{display:block}
+#menu .mh{font-size:11px;color:var(--faint);padding:6px 10px 4px;text-transform:uppercase;letter-spacing:.05em}
+#menu button{display:flex;width:100%;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;text-align:left}
+#menu button:hover{background:var(--surface2)}
+#menu .ratings{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px}
+#menu .ratings button{justify-content:center;padding:6px 0;background:var(--surface2)}
+#menu .ratings button.on{background:var(--star);color:#1a1400}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#f3f4f8;color:#111;padding:9px 16px;border-radius:10px;font-weight:600;font-size:13px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transition:opacity .2s;pointer-events:none;z-index:70}
+#toast.show{opacity:1}
+
+/* ============ Prototype chrome (deliberately NOT part of the design) ============ */
+#switcher{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:6px;
+  background:#fffbe6;color:#111;border:2px dashed #b48a00;border-radius:10px;padding:5px 8px;font:12px/1.2 ui-monospace,Consolas,monospace;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#switcher button{background:#111;color:#fffbe6;border-radius:6px;padding:5px 9px;font:inherit;font-weight:700}
+#switcher .lbl{min-width:220px;text-align:center;font-weight:700}
+#switcher .tagp{background:#b48a00;color:#fff;border-radius:4px;padding:2px 6px;font-weight:700}
+#statepanel{position:fixed;right:14px;bottom:70px;width:400px;max-height:62vh;overflow:auto;z-index:80;background:#fffbe6;color:#111;border:2px dashed #b48a00;border-radius:10px;
+  padding:10px 12px;font:11px/1.45 ui-monospace,Consolas,monospace;display:none;white-space:pre-wrap}
+#statepanel.open{display:block}
+
+/* =====================================================================
+   VARIANT A — "Control Room": left sidebar, dense multi-column dashboard
+   ===================================================================== */
+body.v-a{--accent:#8b6cff}
+.a-shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.a-side{position:sticky;top:0;height:100vh;background:#11131a;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.a-brand{font-size:20px;font-weight:800;padding:0 10px 18px;letter-spacing:-.02em}
+.a-brand b{color:var(--accent)}
+.a-nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--muted);font-weight:550}
+.a-nav a:hover{background:var(--surface);color:var(--text)}
+.a-nav a.on{background:var(--surface2);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.a-nav a .badge{margin-left:auto}
+.a-side .spacer{flex:1}
+.a-acct{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--surface)}
+.a-main{padding:20px 28px;min-width:0}
+.a-top{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.a-top .search{flex:1;max-width:620px}
+.a-top #results{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;background:#1a1d28;border:1px solid var(--line);border-radius:12px;padding:6px;max-height:420px;overflow:auto;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+.a-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.a-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-width:0}
+.a-card.s2{grid-column:span 2}
+.a-card.s3{grid-column:span 3}
+.a-card h2{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.a-card h2 .muted{font-weight:500;font-size:12px}
+.a-card h2 .act{margin-left:auto}
+.a-cw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.a-cw .item .meta{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.a-cw .item .meta .ttl{font-weight:600;font-size:13px}
+.a-rows .r{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.a-rows .r:last-child{border-bottom:0}
+.a-rows .r img.poster{width:30px;border-radius:4px}
+.a-tabs{display:flex;gap:4px;margin-bottom:10px;background:var(--bg);padding:4px;border-radius:10px;width:max-content}
+.a-tabs button{padding:6px 12px;border-radius:7px;color:var(--muted);font-weight:600;font-size:13px}
+.a-tabs button.on{background:var(--surface2);color:var(--text)}
+.a-table{width:100%;border-collapse:collapse}
+.a-table td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.a-table tr:last-child td{border-bottom:0}
+.a-table img.poster{width:28px;border-radius:4px}
+.a-fr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.a-fr:last-child{border-bottom:0}
+.a-fr .mini{display:flex;gap:3px}.a-fr .mini img{width:22px;border-radius:3px}
+.a-req{background:rgba(139,108,255,.1);border:1px solid rgba(139,108,255,.35);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.a-list{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--bg)}
+.a-list .hd{display:flex;align-items:center;gap:8px}
+.a-list .col{display:flex;gap:3px;margin-left:auto}.a-list .col img{width:26px;border-radius:3px}
+.a-lists{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.a-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+.a-groups .a-list{margin-bottom:0}
+.a-items{margin-top:8px}
+.a-items .r{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.a-items .r img{width:22px;border-radius:3px}
+
+/* =====================================================================
+   VARIANT B — "Marquee": top bar, hero, poster carousels (streaming style)
+   ===================================================================== */
+body.v-b{--accent:#f5b942;--accent-ink:#1b1300}
+.b-top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:26px;padding:14px 40px;background:linear-gradient(#0d0e12 60%,rgba(13,14,18,.85));backdrop-filter:blur(6px)}
+.b-brand{font-size:22px;font-weight:900;letter-spacing:-.03em;color:var(--accent)}
+.b-nav{display:flex;gap:4px}
+.b-nav a{padding:7px 12px;border-radius:999px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+.b-nav a.on{color:var(--text);background:var(--surface2)}
+.b-nav a:hover{color:var(--text)}
+.b-top .search{margin-left:auto;width:340px}
+.b-top .search input{border-radius:999px;background:var(--surface)}
+.b-top #results{position:fixed;left:40px;right:40px;top:66px;z-index:40;background:#14161e;border:1px solid var(--line);border-radius:16px;padding:14px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;box-shadow:0 24px 60px rgba(0,0,0,.7);max-height:70vh;overflow:auto}
+.b-hero{position:relative;margin:4px 40px 8px;border-radius:20px;overflow:hidden;min-height:340px;display:flex;align-items:flex-end}
+.b-hero .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(36px) brightness(.45) saturate(1.3);transform:scale(1.1)}
+.b-hero .in{position:relative;display:flex;gap:28px;padding:32px;align-items:flex-end;width:100%}
+.b-hero .in img.poster{width:170px;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.b-hero .eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:var(--accent)}
+.b-hero h1{font-size:40px;letter-spacing:-.02em;margin:6px 0 10px}
+.b-hero .side{margin-left:auto;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;width:360px}
+.b-sec{padding:18px 40px 4px}
+.b-sec h2{font-size:19px;display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.b-sec h2 .muted{font-size:13px;font-weight:500}
+.b-rail{display:flex;gap:14px;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
+.b-card{flex:none;width:158px;position:relative}
+.b-card .ov{position:absolute;left:6px;right:6px;top:6px;display:flex;justify-content:space-between;align-items:flex-start}
+.b-card .ov .pill{background:rgba(13,14,18,.85);backdrop-filter:blur(4px)}
+.b-card .ov .stars{background:rgba(13,14,18,.85)}
+.b-card .ttl{margin-top:7px;font-weight:600;font-size:13px}
+.b-card .add{position:absolute;right:6px;bottom:44px;width:30px;height:30px;border-radius:50%;background:rgba(13,14,18,.85);display:grid;place-items:center;font-size:18px;opacity:0;transition:.15s}
+.b-card:hover .add{opacity:1}
+.b-tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.b-tabs button{padding:8px 0;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.b-tabs button.on{color:var(--text);border-color:var(--accent)}
+.b-friend{flex:none;width:250px;background:var(--surface);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.b-friend .fan{display:flex;margin-top:12px;height:96px}
+.b-friend .fan img{width:64px;border-radius:6px;box-shadow:0 6px 14px rgba(0,0,0,.5);margin-right:-18px}
+.b-friend.req{border-color:var(--accent);background:linear-gradient(160deg,rgba(245,185,66,.14),var(--surface) 60%)}
+.b-listcard{flex:none;width:280px;background:var(--surface);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.b-listcard .collage{display:grid;grid-template-columns:repeat(4,1fr);height:104px;overflow:hidden}
+.b-listcard .collage img{width:100%;height:104px;object-fit:cover}
+.b-listcard .body{padding:12px 14px}
+.b-groups{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.b-group{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.b-group.inv{border-color:var(--accent);border-style:dashed}
+.b-items .r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.b-items .r img{width:26px;border-radius:3px}
+.b-foot{padding:0 40px}
+
+/* =====================================================================
+   VARIANT C — "Ledger": one calm reading column + sticky right rail
+   ===================================================================== */
+body.v-c{--accent:#45c9b8;--accent-ink:#04201c}
+body.v-c h1,body.v-c h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+.c-top{display:flex;align-items:center;gap:32px;padding:18px 0;max-width:1120px;margin:0 auto;border-bottom:1px solid var(--line)}
+.c-brand{font-family:Georgia,serif;font-size:22px;font-weight:700;font-style:italic}
+.c-brand span{color:var(--accent)}
+.c-nav{display:flex;gap:22px;margin:0 auto}
+.c-nav a{color:var(--muted);font-weight:550;padding:4px 0;border-bottom:2px solid transparent;display:flex;gap:6px;align-items:center}
+.c-nav a.on{color:var(--text);border-color:var(--accent)}
+.c-wrap{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:56px;padding-top:28px}
+.c-col h1{font-size:34px;margin-bottom:16px}
+.c-col .search input{padding:14px 16px 14px 42px;font-size:16px;border-radius:12px}
+.c-col #results{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--surface)}
+.c-sec{padding-top:36px}
+.c-sec>h2{font-size:22px;display:flex;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.c-sec>h2 .muted{font-family:system-ui;font-size:13px;font-weight:500}
+.c-line{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.c-line img.poster{width:38px;border-radius:5px}
+.c-line .ttl{font-weight:600;font-size:15px}
+.c-chips{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}
+.c-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.c-chip img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.c-tabs{display:flex;gap:6px;padding:12px 0 2px}
+.c-tabs button{padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:600;font-size:13px}
+.c-tabs button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.c-rail{position:sticky;top:20px;align-self:start;display:flex;flex-direction:column;gap:18px}
+.c-box{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface)}
+.c-box h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.c-toc a{display:flex;justify-content:space-between;padding:6px 0;color:var(--muted)}
+.c-toc a:hover{color:var(--text)}
+.c-inbox .it{padding:10px 0;border-top:1px solid var(--line)}
+.c-inbox .it:first-of-type{border-top:0;padding-top:0}
+.c-stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c-stat div{background:var(--bg);border-radius:10px;padding:10px}
+.c-stat b{display:block;font-size:22px;font-family:Georgia,serif}
+.c-sub{padding:4px 0 8px 52px}
+.c-sub .r{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.c-sub .r img{width:22px;border-radius:3px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="menu" role="menu"></div>
+<div id="toast" role="status"></div>
+<div id="statepanel" aria-label="Prototype state"></div>
+<div id="switcher">
+  <span class="tagp">PROTOTYPE</span>
+  <button data-proto="prev" title="Previous variant (←)">‹</button>
+  <span class="lbl" id="vlabel"></span>
+  <button data-proto="next" title="Next variant (→)">›</button>
+  <button data-proto="state" title="Show in-memory state">State</button>
+  <button data-proto="reset" title="Reset sample data">Reset</button>
+</div>
+
+<script>
+/* ===================== Sample data (real TMDB titles) ===================== */
+const IMG = (p, s = "w342") => `https://image.tmdb.org/t/p/${s}${p}`;
+const TITLES = {
+  "movie:693134": {type:"movie", title:"Dune: Part Two", year:2024, poster:"/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg", anime:false},
+  "movie:872585": {type:"movie", title:"Oppenheimer", year:2023, poster:"/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg", anime:false},
+  "movie:666277": {type:"movie", title:"Past Lives", year:2023, poster:"/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg", anime:false},
+  "movie:569094": {type:"movie", title:"Spider-Man: Across the Spider-Verse", year:2023, poster:"/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg", anime:false},
+  "movie:545611": {type:"movie", title:"Everything Everywhere All at Once", year:2022, poster:"/u68AjlvlutfEIcpmbYpKcdi09ut.jpg", anime:false},
+  "movie:508883": {type:"movie", title:"The Boy and the Heron", year:2023, poster:"/4GKye5dR4uJyYbcyTveSue1gATD.jpg", anime:true},
+  "movie:372058": {type:"movie", title:"Your Name.", year:2016, poster:"/vfJFJPepRKapMd5G2ro7klIRysq.jpg", anime:true},
+  "movie:940721": {type:"movie", title:"Godzilla Minus One", year:2023, poster:"/2E2WTX0TJEflAged6kzErwqX1kt.jpg", anime:false},
+  "movie:792307": {type:"movie", title:"Poor Things", year:2023, poster:"/kCGlIMHnOm8JPXq3rXM6c5wMxcT.jpg", anime:false},
+  "movie:1022789": {type:"movie", title:"Inside Out 2", year:2024, poster:"/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg", anime:false},
+  "movie:786892": {type:"movie", title:"Furiosa: A Mad Max Saga", year:2024, poster:"/iADOJ8Zymht2JPMoy3R7xceZprc.jpg", anime:false},
+  "movie:916224": {type:"movie", title:"Suzume", year:2022, poster:"/yStW1TXF5s7Tbtu9KjIZEaWl6HL.jpg", anime:true},
+  "movie:976893": {type:"movie", title:"Perfect Days", year:2023, poster:"/tvUHVSTJV9ITON3oyHaWp7oaAc8.jpg", anime:false},
+  "movie:1184918": {type:"movie", title:"The Wild Robot", year:2024, poster:"/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg", anime:false},
+  "tv:136315": {type:"tv", title:"The Bear", year:2022, poster:"/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg", anime:false},
+  "tv:95396": {type:"tv", title:"Severance", year:2022, poster:"/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg", anime:false},
+  "tv:126308": {type:"tv", title:"Shōgun", year:2024, poster:"/7O4iVfOMQmdCSxhOg1WnzG1AgYT.jpg", anime:false},
+  "tv:94605": {type:"tv", title:"Arcane", year:2021, poster:"/87C0wecB8bHb1PsrKBI4kJiEkgV.jpg", anime:false},
+  "tv:100088": {type:"tv", title:"The Last of Us", year:2023, poster:"/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg", anime:false},
+  "tv:76331": {type:"tv", title:"Succession", year:2018, poster:"/z0XiwdrCQ9yVIr4O0pxzaAYRxdW.jpg", anime:false},
+  "tv:83867": {type:"tv", title:"Andor", year:2022, poster:"/khZqmwHQicTYoS7Flreb9EddFZC.jpg", anime:false},
+  "tv:106379": {type:"tv", title:"Fallout", year:2024, poster:"/c15BtJxCXMrISLVmysdsnZUPQft.jpg", anime:false},
+  "tv:95480": {type:"tv", title:"Slow Horses", year:2022, poster:"/AdYr4DjOgXvDUMwu6vEhZy1Rnxk.jpg", anime:false},
+  "tv:97546": {type:"tv", title:"Ted Lasso", year:2020, poster:"/uRHsiw1wLxPHFXkkv4Ix1s0O6f4.jpg", anime:false},
+  "tv:209867": {type:"tv", title:"Frieren: Beyond Journey's End", year:2023, poster:"/dqZENchTd7lp5zht7BdlqM7RBhD.jpg", anime:true},
+  "tv:95479": {type:"tv", title:"JUJUTSU KAISEN", year:2020, poster:"/fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", anime:true},
+  "tv:1429": {type:"tv", title:"Attack on Titan", year:2013, poster:"/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg", anime:true},
+  "tv:120089": {type:"tv", title:"SPY x FAMILY", year:2022, poster:"/7NAvPYPAu7MeHwP8E9sn81PqsRh.jpg", anime:true},
+  "tv:114410": {type:"tv", title:"Chainsaw Man", year:2022, poster:"/npdB6eFzizki0WaZ1OvKcJrWe97.jpg", anime:true},
+  "tv:37854": {type:"tv", title:"One Piece", year:1999, poster:"/dB4EDhre2dsC2kxYDavyKWqLQwi.jpg", anime:true},
+  "tv:240411": {type:"tv", title:"Dan Da Dan", year:2024, poster:"/6qfZAOEUFIrbUH3JvePclx1nXzz.jpg", anime:true},
+  "tv:30991": {type:"tv", title:"Cowboy Bebop", year:1998, poster:"/xDiXDfZwC6XYC6fxHI1jl3A3Ill.jpg", anime:true},
+  "tv:85937": {type:"tv", title:"Demon Slayer: Kimetsu no Yaiba", year:2019, poster:"/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", anime:true},
+};
+// short aliases
+const K = {
+  dune:"movie:693134", opp:"movie:872585", past:"movie:666277", spider:"movie:569094", eeaao:"movie:545611",
+  heron:"movie:508883", yourname:"movie:372058", godzilla:"movie:940721", poor:"movie:792307", inside:"movie:1022789",
+  furiosa:"movie:786892", suzume:"movie:916224", perfect:"movie:976893", robot:"movie:1184918",
+  bear:"tv:136315", sev:"tv:95396", shogun:"tv:126308", arcane:"tv:94605", tlou:"tv:100088", succ:"tv:76331",
+  andor:"tv:83867", fallout:"tv:106379", slow:"tv:95480", lasso:"tv:97546", frieren:"tv:209867", jjk:"tv:95479",
+  aot:"tv:1429", spy:"tv:120089", csm:"tv:114410", op:"tv:37854", ddd:"tv:240411", bebop:"tv:30991", ds:"tv:85937",
+};
+const STATUSES = ["watching","planned","completed","dropped"];
+const STATUS_LABEL = {watching:"Watching", planned:"Planned", completed:"Completed", dropped:"Dropped", none:"Track"};
+
+function initialState(){
+  // "ago" = minutes since last status change (smaller = more recent)
+  const e = (status, ago, rating=null) => ({status, ago, rating});
+  return {
+    me:{name:"Jordan Lee", first:"Jordan"},
+    nav:"home", tab:"watching", openList:null, openGroup:null, query:"",
+    entries:{
+      [K.frieren]:e("watching",95), [K.shogun]:e("watching",60*20), [K.bear]:e("watching",60*30),
+      [K.ddd]:e("watching",60*50), [K.slow]:e("watching",60*24*4), [K.op]:e("watching",60*24*9),
+      [K.dune]:e("completed",60*3,9), [K.arcane]:e("completed",60*26,10), [K.past]:e("completed",60*24*2,8),
+      [K.godzilla]:e("completed",60*24*3,9), [K.sev]:e("completed",60*24*5,9), [K.heron]:e("completed",60*24*8,7),
+      [K.spider]:e("completed",60*24*12,9), [K.inside]:e("completed",60*24*15,8), [K.bebop]:e("completed",60*24*30,10),
+      [K.yourname]:e("completed",60*24*40,9), [K.aot]:e("completed",60*24*60,8),
+      [K.poor]:e("planned",60*24*1), [K.andor]:e("planned",60*24*6), [K.fallout]:e("planned",60*24*7),
+      [K.perfect]:e("planned",60*24*10), [K.csm]:e("planned",60*24*11), [K.robot]:e("planned",60*24*14), [K.furiosa]:e("planned",60*24*20),
+      [K.ds]:e("dropped",60*24*25), [K.lasso]:e("dropped",60*24*90),
+    },
+    friends:[
+      {id:"maya", name:"Maya Chen", watching:[K.shogun,K.jjk], completed:[K.arcane,K.dune,K.past,K.sev,K.poor,K.eeaao,K.spider]},
+      {id:"sam", name:"Sam Okafor", watching:[K.tlou,K.andor], completed:[K.godzilla,K.spider,K.bebop,K.aot,K.arcane,K.dune]},
+      {id:"priya", name:"Priya Patel", watching:[K.frieren,K.spy], completed:[K.yourname,K.heron,K.inside,K.past,K.suzume]},
+      {id:"leo", name:"Leo Martins", watching:[K.fallout,K.slow], completed:[K.dune,K.opp,K.sev,K.godzilla,K.succ,K.andor]},
+      {id:"hana", name:"Hana Sato", watching:[K.op,K.ddd,K.csm], completed:[K.aot,K.bebop,K.yourname,K.suzume,K.frieren,K.jjk]},
+    ],
+    requestsIn:[{id:"diego", name:"Diego Alvarez", watching:[K.jjk], completed:[K.aot,K.yourname,K.arcane,K.spider]}],
+    requestsOut:[{name:"Nora Kim"}],
+    lists:[
+      {id:"anime-night", name:"Anime night picks", owner:"You", visibility:"friends", myRole:"owner",
+        members:[{name:"Priya Patel",role:"editor"},{name:"Hana Sato",role:"editor"},{name:"Sam Okafor",role:"viewer"}],
+        items:[{key:K.frieren,by:"You"},{key:K.csm,by:"Hana Sato",note:"Ep 1 is a perfect hook"},{key:K.suzume,by:"Priya Patel"},{key:K.spy,by:"Priya Patel"},{key:K.yourname,by:"You"},{key:K.ddd,by:"Hana Sato"}]},
+      {id:"oscars", name:"Oscars catch-up", owner:"Maya Chen", visibility:"friends", myRole:"editor",
+        members:[{name:"Maya Chen",role:"owner"},{name:"Leo Martins",role:"editor"}],
+        items:[{key:K.poor,by:"Maya Chen"},{key:K.opp,by:"Leo Martins"},{key:K.past,by:"Maya Chen"},{key:K.perfect,by:"You",note:"Wim Wenders!"},{key:K.eeaao,by:"Maya Chen"}]},
+      {id:"comfort", name:"Comfort rewatches", owner:"You", visibility:"private", myRole:"owner", members:[],
+        items:[{key:K.bebop,by:"You"},{key:K.inside,by:"You"},{key:K.yourname,by:"You"}]},
+      {id:"prestige", name:"Prestige TV queue", owner:"Leo Martins", visibility:"public", myRole:"viewer",
+        members:[{name:"Leo Martins",role:"owner"},{name:"Maya Chen",role:"editor"}],
+        items:[{key:K.andor,by:"Leo Martins"},{key:K.succ,by:"Leo Martins"},{key:K.slow,by:"Maya Chen"},{key:K.shogun,by:"Leo Martins"},{key:K.tlou,by:"Maya Chen"}]},
+      // shared lists that belong to watch groups (shown inside the group, not in "Collaborative lists")
+      {id:"g-friday", groupId:"friday", name:"Friday Movie Club", owner:"You", visibility:"private", myRole:"editor", members:[],
+        items:[{key:K.furiosa,by:"Sam Okafor"},{key:K.robot,by:"Priya Patel"},{key:K.poor,by:"Maya Chen"},{key:K.dune,by:"You"},{key:K.godzilla,by:"Leo Martins"}]},
+      {id:"g-sundays", groupId:"sundays", name:"Anime Sundays", owner:"Hana Sato", visibility:"private", myRole:"editor", members:[],
+        items:[{key:K.frieren,by:"Hana Sato"},{key:K.ddd,by:"Hana Sato"},{key:K.jjk,by:"Priya Patel"},{key:K.csm,by:"You"}]},
+    ],
+    groups:[
+      {id:"friday", name:"Friday Movie Club", desc:"One movie a week, argue in the chat after.", myRole:"admin", listId:"g-friday",
+        members:[{name:"Maya Chen",role:"member"},{name:"Sam Okafor",role:"member"},{name:"Leo Martins",role:"member"},{name:"Priya Patel",role:"member"}],
+        status:{ // other members' statuses for shared-list items (your column comes from your own tracking)
+          "Maya Chen":{[K.furiosa]:"planned",[K.robot]:"watching",[K.poor]:"completed",[K.dune]:"completed",[K.godzilla]:"planned"},
+          "Sam Okafor":{[K.furiosa]:"watching",[K.robot]:"planned",[K.dune]:"completed",[K.godzilla]:"completed"},
+          "Leo Martins":{[K.furiosa]:"watching",[K.poor]:"planned",[K.dune]:"completed",[K.godzilla]:"completed"},
+          "Priya Patel":{[K.robot]:"watching",[K.poor]:"dropped",[K.godzilla]:"planned"},
+        }},
+      {id:"sundays", name:"Anime Sundays", desc:"Weekly simulcast catch-up.", myRole:"member", listId:"g-sundays",
+        members:[{name:"Hana Sato",role:"admin"},{name:"Priya Patel",role:"member"}],
+        status:{
+          "Hana Sato":{[K.frieren]:"completed",[K.ddd]:"watching",[K.jjk]:"completed",[K.csm]:"watching"},
+          "Priya Patel":{[K.frieren]:"watching",[K.ddd]:"planned",[K.jjk]:"planned"},
+        }},
+    ],
+    invites:[
+      {id:"inv-thrill", from:"Leo Martins", group:{id:"thrill", name:"Slow Burn Thrillers", desc:"Spy shows and paranoid TV.", myRole:"member", listId:"g-thrill",
+        members:[{name:"Leo Martins",role:"admin"},{name:"Maya Chen",role:"member"}],
+        status:{"Leo Martins":{[K.slow]:"watching",[K.andor]:"completed",[K.sev]:"completed"},"Maya Chen":{[K.slow]:"planned",[K.sev]:"completed"}}},
+        list:{id:"g-thrill", groupId:"thrill", name:"Slow Burn Thrillers", owner:"Leo Martins", visibility:"private", myRole:"editor", members:[],
+          items:[{key:K.slow,by:"Leo Martins"},{key:K.andor,by:"Leo Martins"},{key:K.sev,by:"Maya Chen"}]}},
+    ],
+    log:[],
+  };
+}
+let S = initialState();
+
+/* ===================== Helpers ===================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const T = k => TITLES[k];
+const fold = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+function ago(m){ if(m<1) return "Just now"; if(m<60) return `${m}m ago`; if(m<1440) return `${Math.round(m/60)}h ago`;
+  if(m<2880) return "Yesterday"; return `${Math.round(m/1440)}d ago`; }
+function byStatus(st){ return Object.entries(S.entries).filter(([,v])=>v.status===st).sort((a,b)=>a[1].ago-b[1].ago).map(([k])=>k); }
+function statusOf(k){ return S.entries[k]?.status || "none"; }
+const myCompleted = () => new Set(byStatus("completed"));
+function inCommon(f){ const mine = myCompleted(); return f.completed.filter(k=>mine.has(k)); }
+const COLORS = ["#ff9f7a","#7ad0ff","#c3a6ff","#8be3a8","#ffd36e","#ff8fb8","#7ae0d6"];
+function initials(n){ return n==="You" ? "You" : n.split(" ").map(p=>p[0]).join("").slice(0,2); }
+function avatar(name, size=28){ const c = COLORS[[...name].reduce((a,ch)=>a+ch.charCodeAt(0),0)%COLORS.length];
+  return `<span class="avatar" title="${esc(name)}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.38)}px;background:${c}">${esc(initials(name))}</span>`; }
+function poster(k, size="w342", cls="poster"){ const t=T(k); return `<img class="${cls}" src="${IMG(t.poster,size)}" alt="${esc(t.title)} poster" loading="lazy">`; }
+function typeTag(k){ const t=T(k); return t.anime ? `<span class="type anime">Anime</span>` : `<span class="type">${t.type==="movie"?"Movie":"TV"}</span>`; }
+function pill(k){ const st=statusOf(k); return `<button class="pill ${st}" data-act="status-menu" data-key="${k}" title="Change status">${STATUS_LABEL[st]}</button>`; }
+function stars(k){ const e=S.entries[k]; if(!e||e.status!=="completed") return "";
+  return `<button class="stars" data-act="rate-menu" data-key="${k}" title="Change rating">${e.rating?`★ ${e.rating}`:"☆ Rate"}</button>`; }
+function addBtn(k, label="+ List"){ return `<button class="btn small" data-act="add-menu" data-key="${k}" title="Add to a list">${label}</button>`; }
+const listById = id => S.lists.find(l=>l.id===id);
+const canEdit = l => l.myRole==="owner" || l.myRole==="editor";
+const collabLists = () => S.lists.filter(l=>!l.groupId);
+const visIcon = {private:"🔒 Private", friends:"👥 Friends", public:"🌐 Public"};
+function navItems(){ return [
+  ["home","Home","⌂"],["browse","Browse","▦"],["titles","My Titles","✓"],["lists","Lists","☰"],
+  ["friends","Friends","☺", S.requestsIn.length],["groups","Groups","◉", S.invites.length]]; }
+function badge(n){ return n ? `<span class="badge" title="${n} pending">${n}</span>` : ""; }
+function searchBox(ph){ return `<div class="search" id="searchwrap"><span class="glass">⌕</span>
+  <input id="q" type="search" autocomplete="off" placeholder="${esc(ph)}" value="${esc(S.query)}" aria-label="Search movies, TV and anime">
+  <span class="spin"></span><div id="results"></div></div>`; }
+function footer(){ return `<div class="foot">
+  <a href="#" data-act="nav" data-nav="about">About Watchparty</a>
+  <span class="grow"></span>
+  <span class="tmdb-mark" title="Placeholder: use an official TMDB logo SVG from themoviedb.org/about/logos-attribution">TMDB</span>
+  <span>Watchparty uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></div>`; }
+
+/* group grid: rows = shared-list titles, columns = members (you first, from YOUR tracking) */
+function groupGrid(g){
+  const l = listById(g.listId); const cols = ["You", ...g.members.map(m=>m.name)];
+  const cell = (name,k) => { const st = name==="You" ? statusOf(k) : (g.status[name]?.[k] || "none");
+    return `<td title="${esc(name)}: ${STATUS_LABEL[st]==="Track"?"not tracked":STATUS_LABEL[st]}"><span class="dot ${st}"></span></td>`; };
+  return `<table class="ggrid"><thead><tr><th>Shared list (${l.items.length})</th>${cols.map(c=>`<th>${c==="You"?"You":esc(c.split(" ")[0])}</th>`).join("")}</tr></thead>
+  <tbody>${l.items.map(it=>`<tr><td class="t">${poster(it.key,"w92","")}<span class="ellipsis" style="max-width:190px">${esc(T(it.key).title)}</span></td>${cols.map(c=>cell(c,it.key)).join("")}</tr>`).join("")}</tbody></table>
+  <div class="legend">${STATUSES.map(s=>`<span><i class="dot ${s}"></i>${STATUS_LABEL[s]}</span>`).join("")}<span><i class="dot none"></i>Not tracked</span>
+  <span class="grow"></span><span class="faint">Your column comes from your own tracking</span></div>`;
+}
+function groupHeadline(g){
+  const l = listById(g.listId); const n = g.members.length + 1;
+  const stOf = (name,k) => name==="You" ? statusOf(k) : (g.status[name]?.[k]||"none");
+  const names = ["You", ...g.members.map(m=>m.name)];
+  let best=null, bestN=0;
+  for(const it of l.items){ const w = names.filter(nm=>stOf(nm,it.key)==="watching").length; if(w>bestN){best=it.key;bestN=w;} }
+  if(best) return `Now: <b>${esc(T(best).title)}</b> — ${bestN} of ${n} watching`;
+  return `${l.items.length} titles on the shared list`;
+}
+function listItemsBlock(l, cls){
+  return `<div class="${cls}">${l.items.map(it=>`<div class="r">${poster(it.key,"w92","")}
+    <span class="grow ellipsis"><b>${esc(T(it.key).title)}</b>${it.note?` <span class="muted">— “${esc(it.note)}”</span>`:""}</span>
+    <span class="faint">added by ${esc(it.by)}</span>
+    ${canEdit(l)?`<button class="icon-btn" data-act="remove-item" data-list="${l.id}" data-key="${it.key}" title="Remove from list">✕</button>`:""}</div>`).join("")
+    || `<div class="empty">No titles yet.</div>`}
+    ${canEdit(l)?"":`<div class="faint" style="padding-top:6px">You're a viewer — read only.</div>`}</div>`;
+}
+
+/* ===================== VARIANT A — Control Room ===================== */
+function renderA(){
+  const watching = byStatus("watching"), completed = byStatus("completed").slice(0,6);
+  const tabItems = byStatus(S.tab);
+  return `<div class="a-shell">
+  <aside class="a-side">
+    <div class="a-brand">Watch<b>party</b></div>
+    <nav class="a-nav">${navItems().map(([id,label,ic,n])=>`<a href="#" class="${S.nav===id?"on":""}" data-act="nav" data-nav="${id}"><span>${ic}</span>${label}${badge(n)}</a>`).join("")}</nav>
+    <div class="spacer"></div>
+    <button class="a-acct" data-act="account">${avatar(S.me.name,32)}<span class="grow" style="text-align:left"><b>${esc(S.me.name)}</b><br><span class="faint">Account ▾</span></span></button>
+  </aside>
+  <main class="a-main">
+    <div class="a-top">${searchBox("Search movies, TV and anime…")}<span class="grow"></span>
+      <button class="btn" data-act="stub" data-msg="Would open: New list form">+ New list</button>
+      <button class="btn primary" data-act="stub" data-msg="Would open: New watch group form">+ New group</button></div>
+    <div class="a-grid">
+      <section class="a-card s3"><h2>Continue watching <span class="muted">${watching.length} in progress</span></h2>
+        <div class="a-cw">${watching.slice(0,6).map(k=>`<div class="item">${poster(k)}<div class="meta"><span class="ttl ellipsis">${esc(T(k).title)}</span>
+          <div class="row">${pill(k)}<span class="faint" style="font-size:12px">${ago(S.entries[k].ago)}</span></div></div></div>`).join("") || `<div class="empty">Nothing in progress.</div>`}</div></section>
+
+      <section class="a-card s2"><h2>My titles</h2>
+        <div class="a-tabs">${STATUSES.map(s=>`<button class="${S.tab===s?"on":""}" data-act="tab" data-val="${s}">${STATUS_LABEL[s]} <span class="faint">${byStatus(s).length}</span></button>`).join("")}</div>
+        <table class="a-table">${tabItems.map(k=>`<tr><td style="width:40px">${poster(k,"w92")}</td>
+          <td><b>${esc(T(k).title)}</b><br><span class="faint">${T(k).year}</span> · ${typeTag(k)}</td>
+          <td>${pill(k)}</td><td>${stars(k)}</td><td class="faint">${ago(S.entries[k].ago)}</td><td style="text-align:right">${addBtn(k)}</td></tr>`).join("")
+          || `<tr><td class="empty">No titles with this status.</td></tr>`}</table></section>
+
+      <section class="a-card"><h2>Recently completed</h2>
+        <div class="a-rows">${completed.map(k=>`<div class="r">${poster(k,"w92")}<span class="grow ellipsis">${esc(T(k).title)}</span>${stars(k)}<span class="faint" style="font-size:12px">${ago(S.entries[k].ago)}</span></div>`).join("") || `<div class="empty">Nothing yet.</div>`}</div></section>
+
+      <section class="a-card"><h2>Friends <span class="muted">${S.friends.length}</span>${badge(S.requestsIn.length)}</h2>
+        ${S.requestsIn.map(r=>`<div class="a-req"><div class="row">${avatar(r.name,26)}<span class="grow"><b>${esc(r.name)}</b> <span class="muted">wants to be friends</span></span></div>
+          <div class="row" style="margin-top:8px"><button class="btn small primary" data-act="fr-accept" data-id="${r.id}">Accept</button><button class="btn small" data-act="fr-decline" data-id="${r.id}">Decline</button></div></div>`).join("")}
+        ${S.friends.map(f=>{const c=inCommon(f); return `<div class="a-fr">${avatar(f.name,30)}<div class="grow"><b>${esc(f.name)}</b><br>
+          <span class="faint" title="${esc(c.map(k=>T(k).title).join(", "))}">${c.length} in common</span></div>
+          <div class="mini" title="Watching now">${f.watching.map(k=>poster(k,"w92","")).join("")}</div></div>`;}).join("")}
+        ${S.requestsOut.map(r=>`<div class="faint" style="font-size:12px;padding-top:8px">Request sent to ${esc(r.name)} · pending</div>`).join("")}</section>
+
+      <section class="a-card s2"><h2>Collaborative lists <span class="muted">${collabLists().length}</span></h2>
+        <div class="a-lists">${collabLists().map(l=>`<div class="a-list" ${S.openList===l.id?'style="grid-column:span 2"':""}>
+          <div class="hd" data-act="toggle-list" data-id="${l.id}" style="cursor:pointer">
+            <div class="grow"><b>${esc(l.name)}</b> <span class="faint">· ${l.items.length} titles</span><br>
+              <span class="tag">${visIcon[l.visibility]}</span> <span class="tag role-${l.myRole}">${l.myRole==="owner"?"Owner":"You: "+l.myRole}</span></div>
+            <div class="stack">${l.members.slice(0,3).map(m=>avatar(m.name,22)).join("")}</div>
+            <div class="col">${l.items.slice(0,3).map(it=>poster(it.key,"w92","")).join("")}</div></div>
+          ${S.openList===l.id?listItemsBlock(l,"a-items"):""}</div>`).join("")}</div></section>
+
+      <section class="a-card s3"><h2>Watch groups <span class="muted">${S.groups.length}</span>${badge(S.invites.length)}</h2>
+        ${S.invites.map(i=>`<div class="a-req"><b>${esc(i.from)}</b> <span class="muted">invited you to</span> <b>${esc(i.group.name)}</b>
+          <div class="row" style="margin-top:8px"><button class="btn small primary" data-act="inv-accept" data-id="${i.id}">Accept</button><button class="btn small" data-act="inv-decline" data-id="${i.id}">Decline</button></div></div>`).join("")}
+        <div class="a-groups">${S.groups.map(g=>`<div class="a-list" ${S.openGroup===g.id?'style="grid-column:span 2"':""}><div class="hd" data-act="toggle-group" data-id="${g.id}" style="cursor:pointer">
+          <div class="grow"><b>${esc(g.name)}</b> <span class="tag role-${g.myRole}">${g.myRole}</span><br><span class="muted" style="font-size:12px">${groupHeadline(g)}</span></div>
+          <div class="stack">${[{name:"You"},...g.members].slice(0,4).map(m=>avatar(m.name,22)).join("")}</div><span class="faint">${S.openGroup===g.id?"▴":"▾"}</span></div>
+          ${S.openGroup===g.id?groupGrid(g):""}</div>`).join("")}</div></section>
+    </div>
+    ${footer()}
+  </main></div>`;
+}
+
+/* ===================== VARIANT B — Marquee ===================== */
+function renderB(){
+  const watching = byStatus("watching"); const hero = watching[0];
+  const card = (k, extra="") => `<div class="b-card">${poster(k)}<div class="ov">${pill(k)}${stars(k)}</div>
+    <button class="add" data-act="add-menu" data-key="${k}" title="Add to a list">+</button>
+    <div class="ttl ellipsis">${esc(T(k).title)}</div><div class="faint" style="font-size:12px">${extra || `${T(k).year} · ${typeTag(k)}`}</div></div>`;
+  return `<header class="b-top"><span class="b-brand">watchparty</span>
+    <nav class="b-nav">${navItems().map(([id,label,,n])=>`<a href="#" class="${S.nav===id?"on":""}" data-act="nav" data-nav="${id}">${label}${badge(n)}</a>`).join("")}</nav>
+    ${searchBox("Search titles…")}
+    <button data-act="account" title="Account">${avatar(S.me.name,34)}</button></header>
+
+  ${hero?`<section class="b-hero"><div class="bg" style="background-image:url('${IMG(T(hero).poster,"w780")}')"></div>
+    <div class="in">${poster(hero,"w342")}<div><div class="eyebrow">Continue watching · ${ago(S.entries[hero].ago)}</div>
+      <h1>${esc(T(hero).title)}</h1><div class="row">${pill(hero)}${typeTag(hero)}<span class="muted">${T(hero).year}</span>${addBtn(hero,"+ Add to list")}</div></div>
+      <div class="side"><div class="eyebrow" style="color:var(--muted)">Also in progress</div>
+        ${watching.slice(1,4).map(k=>`<div class="row" style="background:rgba(13,14,18,.55);padding:8px;border-radius:10px">${poster(k,"w92","")}<span class="grow ellipsis"><b>${esc(T(k).title)}</b></span>${pill(k)}</div>`).join("")
+          .replaceAll('<img class="" ','<img class="" style="width:30px;border-radius:4px" ')}</div></div></section>`:""}
+
+  <section class="b-sec"><h2>Continue watching <span class="muted">${watching.length}</span></h2>
+    <div class="b-rail">${watching.map(k=>card(k, ago(S.entries[k].ago))).join("") || `<div class="empty">Nothing in progress.</div>`}</div></section>
+
+  <section class="b-sec"><h2>Recently completed</h2>
+    <div class="b-rail">${byStatus("completed").slice(0,8).map(k=>card(k, ago(S.entries[k].ago))).join("")}</div></section>
+
+  <section class="b-sec"><h2>Friends ${badge(S.requestsIn.length)}<span class="muted">What they're watching now</span></h2>
+    <div class="b-rail">
+      ${S.requestsIn.map(r=>`<div class="b-friend req"><div class="row">${avatar(r.name,40)}<div class="grow"><b>${esc(r.name)}</b><br><span class="muted">Friend request</span></div></div>
+        <div class="row" style="margin-top:28px"><button class="btn primary" data-act="fr-accept" data-id="${r.id}">Accept</button><button class="btn" data-act="fr-decline" data-id="${r.id}">Decline</button></div></div>`).join("")}
+      ${S.friends.map(f=>{const c=inCommon(f); return `<div class="b-friend"><div class="row">${avatar(f.name,40)}<div class="grow"><b>${esc(f.name)}</b><br>
+        <span class="muted" title="${esc(c.map(k=>T(k).title).join(", "))}">${c.length} titles in common</span></div></div>
+        <div class="fan" title="Watching now">${f.watching.map(k=>poster(k,"w154","")).join("") || `<span class="empty">Not watching anything</span>`}</div></div>`;}).join("")}
+    </div></section>
+
+  <section class="b-sec"><h2>My titles</h2>
+    <div class="b-tabs">${STATUSES.map(s=>`<button class="${S.tab===s?"on":""}" data-act="tab" data-val="${s}">${STATUS_LABEL[s]} · ${byStatus(s).length}</button>`).join("")}</div>
+    <div class="b-rail">${byStatus(S.tab).map(k=>card(k)).join("") || `<div class="empty">No titles with this status.</div>`}</div></section>
+
+  <section class="b-sec"><h2>Collaborative lists</h2>
+    <div class="b-rail">${collabLists().map(l=>`<div class="b-listcard" style="${S.openList===l.id?"width:460px":""}">
+      <div class="collage" data-act="toggle-list" data-id="${l.id}" style="cursor:pointer">${[0,1,2,3].map(i=>l.items[i]?`<img src="${IMG(T(l.items[i].key).poster,"w154")}" alt="">`:`<div style="background:var(--surface2)"></div>`).join("")}</div>
+      <div class="body"><div class="row"><b class="grow ellipsis">${esc(l.name)}</b><span class="faint">${l.items.length}</span></div>
+        <div class="row" style="margin-top:6px"><span class="tag">${visIcon[l.visibility]}</span><span class="tag role-${l.myRole}">${l.myRole}</span><span class="grow"></span>
+          <div class="stack">${l.members.slice(0,3).map(m=>avatar(m.name,22)).join("")}</div></div>
+        ${S.openList===l.id?listItemsBlock(l,"b-items"):""}</div></div>`).join("")}</div></section>
+
+  <section class="b-sec"><h2>Watch groups ${badge(S.invites.length)}</h2>
+    <div class="b-groups">
+      ${S.invites.map(i=>`<div class="b-group inv"><div class="row"><div class="grow"><div class="eyebrow" style="color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.1em">INVITE FROM ${esc(i.from.toUpperCase())}</div>
+        <h3 style="font-size:18px;margin-top:4px">${esc(i.group.name)}</h3><span class="muted">${esc(i.group.desc)}</span></div>
+        <button class="btn primary" data-act="inv-accept" data-id="${i.id}">Join</button><button class="btn" data-act="inv-decline" data-id="${i.id}">Decline</button></div></div>`).join("")}
+      ${S.groups.map(g=>`<div class="b-group" style="${S.openGroup===g.id?"grid-column:span 2":""}">
+        <div class="row" data-act="toggle-group" data-id="${g.id}" style="cursor:pointer"><div class="grow"><h3 style="font-size:18px">${esc(g.name)} <span class="tag role-${g.myRole}">${g.myRole}</span></h3>
+          <span class="muted">${groupHeadline(g)}</span></div><div class="stack">${[{name:"You"},...g.members].map(m=>avatar(m.name,30)).join("")}</div>
+          <span class="btn small">${S.openGroup===g.id?"Hide":"Who's watched what"}</span></div>
+        ${S.openGroup===g.id?groupGrid(g):`<div class="row" style="margin-top:12px;gap:6px">${listById(g.listId).items.slice(0,7).map(it=>`<img src="${IMG(T(it.key).poster,"w92")}" alt="" style="width:46px;border-radius:5px">`).join("")}</div>`}</div>`).join("")}
+    </div></section>
+  <div class="b-foot">${footer()}</div>`;
+}
+
+/* ===================== VARIANT C — Ledger ===================== */
+function renderC(){
+  const watching = byStatus("watching");
+  const hour = new Date().getHours(); const greet = hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";
+  const sections = [["continue","Continue watching",watching.length],["recent","Recently completed",""],["titles","My titles",Object.keys(S.entries).length],
+    ["friends","Friends",S.friends.length],["lists","Collaborative lists",collabLists().length],["groups","Watch groups",S.groups.length]];
+  return `<header class="c-top"><span class="c-brand">Watch<span>party</span></span>
+    <nav class="c-nav">${navItems().map(([id,label,,n])=>`<a href="#" class="${S.nav===id?"on":""}" data-act="nav" data-nav="${id}">${label}${badge(n)}</a>`).join("")}</nav>
+    <button class="row" data-act="account">${avatar(S.me.name,30)}<span class="muted">▾</span></button></header>
+  <div class="c-wrap"><main class="c-col">
+    <h1>${greet}, ${esc(S.me.first)}.</h1>
+    ${searchBox("Search for a movie, show or anime…")}
+
+    <section class="c-sec" id="continue"><h2>Continue watching <span class="muted">${watching.length} in progress</span></h2>
+      ${watching.map(k=>`<div class="c-line">${poster(k,"w92")}<div class="grow"><div class="ttl">${esc(T(k).title)}</div><span class="faint">${T(k).year} · </span>${typeTag(k)}<span class="faint"> · updated ${ago(S.entries[k].ago)}</span></div>${pill(k)}${addBtn(k)}</div>`).join("") || `<div class="empty">Nothing in progress.</div>`}</section>
+
+    <section class="c-sec" id="recent"><h2>Recently completed</h2>
+      <div class="c-chips">${byStatus("completed").slice(0,8).map(k=>`<span class="c-chip"><img src="${IMG(T(k).poster,"w92")}" alt="">${esc(T(k).title)} ${stars(k)}</span>`).join("")}</div></section>
+
+    <section class="c-sec" id="titles"><h2>My titles</h2>
+      <div class="c-tabs">${STATUSES.map(s=>`<button class="${S.tab===s?"on":""}" data-act="tab" data-val="${s}">${STATUS_LABEL[s]} ${byStatus(s).length}</button>`).join("")}</div>
+      ${byStatus(S.tab).map(k=>`<div class="c-line">${poster(k,"w92")}<div class="grow"><div class="ttl">${esc(T(k).title)}</div><span class="faint">${T(k).year} · </span>${typeTag(k)}</div>${stars(k)}${pill(k)}${addBtn(k)}</div>`).join("") || `<div class="empty">No titles with this status.</div>`}</section>
+
+    <section class="c-sec" id="friends"><h2>Friends <span class="muted">what they're watching, and what you share</span></h2>
+      ${S.friends.map(f=>{const c=inCommon(f); return `<div class="c-line">${avatar(f.name,38)}<div class="grow"><div class="ttl">${esc(f.name)}</div>
+        <span class="muted">Watching ${f.watching.map(k=>`<i>${esc(T(k).title)}</i>`).join(", ")||"nothing right now"}</span></div>
+        <span class="tag" title="${esc(c.map(k=>T(k).title).join(", "))}">${c.length} in common</span></div>`;}).join("")}
+      ${S.requestsOut.map(r=>`<div class="faint" style="padding-top:10px">Request sent to ${esc(r.name)} · pending</div>`).join("")}</section>
+
+    <section class="c-sec" id="lists"><h2>Collaborative lists</h2>
+      ${collabLists().map(l=>`<div class="c-line" data-act="toggle-list" data-id="${l.id}" style="cursor:pointer">
+        <div class="stack" style="width:52px">${l.items.slice(0,2).map(it=>`<img src="${IMG(T(it.key).poster,"w92")}" alt="" style="width:30px;border-radius:4px;margin-left:-10px;box-shadow:0 2px 8px #000">`).join("")}</div>
+        <div class="grow"><div class="ttl">${esc(l.name)}</div><span class="muted">${l.items.length} titles · owned by ${esc(l.owner)}</span></div>
+        <span class="tag">${visIcon[l.visibility]}</span><span class="tag role-${l.myRole}">${l.myRole}</span>
+        <div class="stack">${l.members.slice(0,3).map(m=>avatar(m.name,24)).join("")}</div><span class="faint">${S.openList===l.id?"▴":"▾"}</span></div>
+        ${S.openList===l.id?listItemsBlock(l,"c-sub"):""}`).join("")}</section>
+
+    <section class="c-sec" id="groups"><h2>Watch groups</h2>
+      ${S.groups.map(g=>`<div class="c-line" data-act="toggle-group" data-id="${g.id}" style="cursor:pointer">
+        <div class="stack" style="width:52px">${[{name:"You"},...g.members].slice(0,3).map(m=>avatar(m.name,26)).join("")}</div>
+        <div class="grow"><div class="ttl">${esc(g.name)} <span class="tag role-${g.myRole}">${g.myRole}</span></div><span class="muted">${groupHeadline(g)}</span></div>
+        <span class="faint">${g.members.length+1} members ${S.openGroup===g.id?"▴":"▾"}</span></div>
+        ${S.openGroup===g.id?`<div style="padding:0 0 12px 52px">${groupGrid(g)}</div>`:""}`).join("")}</section>
+    ${footer()}
+  </main>
+  <aside class="c-rail">
+    <div class="c-box c-inbox"><h3>Inbox ${badge(S.requestsIn.length+S.invites.length)}</h3>
+      ${S.requestsIn.map(r=>`<div class="it"><div class="row">${avatar(r.name,26)}<span class="grow"><b>${esc(r.name)}</b><br><span class="muted">wants to be friends</span></span></div>
+        <div class="row" style="margin-top:8px"><button class="btn small primary" data-act="fr-accept" data-id="${r.id}">Accept</button><button class="btn small" data-act="fr-decline" data-id="${r.id}">Decline</button></div></div>`).join("")}
+      ${S.invites.map(i=>`<div class="it"><b>${esc(i.from)}</b> <span class="muted">invited you to</span> <b>${esc(i.group.name)}</b>
+        <div class="row" style="margin-top:8px"><button class="btn small primary" data-act="inv-accept" data-id="${i.id}">Join</button><button class="btn small" data-act="inv-decline" data-id="${i.id}">Decline</button></div></div>`).join("")}
+      ${S.requestsIn.length+S.invites.length===0?`<div class="empty">You're all caught up.</div>`:""}</div>
+    <div class="c-box c-toc"><h3>On this page</h3>${sections.map(([id,l,n])=>`<a href="#${id}">${l}<span class="faint">${n}</span></a>`).join("")}</div>
+    <div class="c-box"><h3>At a glance</h3><div class="c-stat"><div><b>${byStatus("completed").length}</b><span class="faint">completed</span></div>
+      <div><b>${byStatus("watching").length}</b><span class="faint">watching</span></div><div><b>${byStatus("planned").length}</b><span class="faint">planned</span></div>
+      <div><b>${S.friends.length}</b><span class="faint">friends</span></div></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-act="stub" data-msg="Would open: New list form">+ New list</button>
+      <button class="btn primary" style="flex:1" data-act="stub" data-msg="Would open: New watch group form">+ New group</button></div>
+  </aside></div>`;
+}
+
+/* ===================== Variant switching ===================== */
+const VARIANTS = [
+  {key:"A", name:"Control Room", body:"v-a", render:renderA},
+  {key:"B", name:"Marquee", body:"v-b", render:renderB},
+  {key:"C", name:"Ledger", body:"v-c", render:renderC},
+];
+// #A / #B / #C in the URL picks a variant directly; otherwise the last one viewed is restored
+const fromHash = VARIANTS.findIndex(v=>"#"+v.key===location.hash.toUpperCase());
+let vi = fromHash >= 0 ? fromHash : Math.max(0, VARIANTS.findIndex(v=>v.key===localStorage.getItem("wp-variant")));
+
+function render(){
+  const q = document.getElementById("q"); const hadFocus = q && document.activeElement===q; const caret = q ? q.selectionStart : 0;
+  const v = VARIANTS[vi]; document.body.className = v.body; app.innerHTML = v.render();
+  document.getElementById("vlabel").textContent = `${v.key} · ${v.name}  (${vi+1}/${VARIANTS.length})`;
+  document.title = `Watchparty · Dashboard — variant ${v.key}`;
+  renderResults();
+  if(hadFocus){ const n=document.getElementById("q"); n.focus(); n.setSelectionRange(caret,caret); }
+  renderState();
+}
+function setVariant(i){ vi = (i+VARIANTS.length)%VARIANTS.length; localStorage.setItem("wp-variant", VARIANTS[vi].key);
+  closeMenu(); log(`switched to variant ${VARIANTS[vi].key}`); render(); window.scrollTo(0,0); }
+
+/* ===================== Search (fake htmx active search) ===================== */
+let searchTimer=null;
+function renderResults(){
+  const box = document.getElementById("results"); if(!box) return;
+  const q = fold(S.query.trim());
+  if(!q){ box.innerHTML=""; return; }
+  const hits = Object.keys(TITLES).filter(k=>fold(T(k).title).includes(q));
+  box.innerHTML = hits.length ? hits.slice(0,12).map(k=>`<div class="result">${poster(k,"w92")}
+      <div class="grow"><b>${esc(T(k).title)}</b><br><span class="faint">${T(k).year}</span> · ${typeTag(k)}</div>${pill(k)}${addBtn(k)}</div>`).join("")
+    : `<div class="empty" style="padding:10px">No titles match “${esc(S.query)}”.</div>`;
+}
+document.addEventListener("input", e=>{
+  if(e.target.id!=="q") return;
+  S.query = e.target.value; const wrap = document.getElementById("searchwrap"); wrap.classList.add("loading");
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(()=>{ wrap.classList.remove("loading"); renderResults(); log(`search "${S.query}" (after 500ms pause)`); renderState(); }, 500);
+});
+document.addEventListener("keydown", e=>{
+  if(e.target.id==="q"){
+    if(e.key==="Enter"){ clearTimeout(searchTimer); document.getElementById("searchwrap").classList.remove("loading"); renderResults(); log(`search "${S.query}" (Enter)`); renderState(); }
+    if(e.key==="Escape"){ S.query=""; e.target.value=""; renderResults(); }
+    return;
+  }
+  if(e.target.closest("input,textarea,select")) return;
+  if(e.key==="ArrowLeft") setVariant(vi-1);
+  if(e.key==="ArrowRight") setVariant(vi+1);
+  if(e.key==="Escape") closeMenu();
+});
+
+/* ===================== Menu, toast, log, state panel ===================== */
+const menu = document.getElementById("menu");
+function openMenu(anchor, html){
+  menu.innerHTML = html; menu.classList.add("open");
+  const r = anchor.getBoundingClientRect(); const w = menu.offsetWidth, h = menu.offsetHeight;
+  let left = r.left + window.scrollX; if(left + w > window.scrollX + innerWidth - 12) left = window.scrollX + innerWidth - w - 12;
+  let top = r.bottom + window.scrollY + 6; if(r.bottom + h + 6 > innerHeight) top = r.top + window.scrollY - h - 6;
+  menu.style.left = left+"px"; menu.style.top = top+"px";
+}
+function closeMenu(){ menu.classList.remove("open"); }
+let toastTimer;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200); }
+function log(msg){ S.log.unshift(`${new Date().toLocaleTimeString()}  ${msg}`); S.log.length = Math.min(S.log.length, 10); }
+function renderState(){
+  const p = document.getElementById("statepanel"); if(!p.classList.contains("open")) return;
+  const snapshot = {
+    variant: VARIANTS[vi].key + " · " + VARIANTS[vi].name,
+    nav: S.nav, statusTab: S.tab, searchQuery: S.query, expandedList: S.openList, expandedGroup: S.openGroup,
+    myTitles: Object.fromEntries(STATUSES.map(s=>[s, byStatus(s).map(k=>T(k).title + (S.entries[k].rating?` (★${S.entries[k].rating})`:""))])),
+    friends: S.friends.map(f=>`${f.name} — ${inCommon(f).length} in common`),
+    friendRequestsIn: S.requestsIn.map(r=>r.name), friendRequestsOut: S.requestsOut.map(r=>r.name),
+    lists: S.lists.map(l=>`${l.groupId?"[group] ":""}${l.name} — ${l.items.length} titles, you: ${l.myRole}, ${l.visibility}`),
+    groups: S.groups.map(g=>`${g.name} — ${g.members.length+1} members, you: ${g.myRole}`),
+    groupInvites: S.invites.map(i=>`${i.group.name} (from ${i.from})`),
+  };
+  p.textContent = "LAST ACTIONS\n" + (S.log.join("\n") || "(none yet)") + "\n\nIN-MEMORY STATE\n" + JSON.stringify(snapshot, null, 2);
+}
+
+/* ===================== Actions (stand-ins for htmx POSTs) ===================== */
+document.addEventListener("click", e=>{
+  const proto = e.target.closest("[data-proto]");
+  if(proto){ const a=proto.dataset.proto;
+    if(a==="prev") setVariant(vi-1); if(a==="next") setVariant(vi+1);
+    if(a==="state"){ document.getElementById("statepanel").classList.toggle("open"); renderState(); }
+    if(a==="reset"){ S = initialState(); log("reset sample data"); render(); toast("Sample data reset"); }
+    return; }
+  const el = e.target.closest("[data-act]");
+  if(!el){ if(!e.target.closest("#menu")) closeMenu(); return; }
+  e.preventDefault();
+  const {act, key, val, id} = el.dataset;
+  const inMenu = !!el.closest("#menu");
+  switch(act){
+    case "nav": S.nav = el.dataset.nav; log(`nav → ${S.nav}`); toast(S.nav==="home" ? "You're on the dashboard" : `Prototype: would open /${S.nav}/`); break;
+    case "tab": S.tab = val; log(`tab → ${val}`); break;
+    case "status-menu":
+      openMenu(el, `<div class="mh">${esc(T(key).title)}</div>` + STATUSES.map(s=>`<button data-act="set-status" data-key="${key}" data-val="${s}"><span class="dot ${s}"></span>${STATUS_LABEL[s]}${statusOf(key)===s?" ✓":""}</button>`).join("")
+        + (S.entries[key]?`<button data-act="set-status" data-key="${key}" data-val="none" style="color:var(--dropped)">Stop tracking</button>`:""));
+      return;
+    case "set-status":
+      if(val==="none"){ delete S.entries[key]; log(`stopped tracking ${T(key).title}`); toast(`Removed ${T(key).title} from your titles`); }
+      else { const prev = S.entries[key]; S.entries[key] = {status:val, ago:0, rating: val==="completed" ? (prev?.rating ?? null) : null};
+        Object.values(S.entries).forEach(v=>{ if(v!==S.entries[key]) v.ago += 1; });
+        log(`${T(key).title} → ${val}`); toast(`${T(key).title}: ${STATUS_LABEL[val]}`);
+        if(val==="completed" && !S.entries[key].rating){ closeMenu(); render(); const b=document.querySelector(`[data-act="rate-menu"][data-key="${key}"]`); if(b){ openMenu(b, ratingMenu(key)); } return; } }
+      break;
+    case "rate-menu": openMenu(el, ratingMenu(key)); return;
+    case "set-rating": S.entries[key].rating = val==="0" ? null : +val; log(`rated ${T(key).title} ${val==="0"?"(cleared)":val}`); toast(val==="0"?"Rating cleared":`Rated ${T(key).title} ${val}/10`); break;
+    case "add-menu": {
+      const editable = S.lists.filter(canEdit);
+      openMenu(el, `<div class="mh">Add “${esc(T(key).title)}” to…</div>` + editable.map(l=>{ const has = l.items.some(it=>it.key===key);
+        return `<button data-act="add-to" data-key="${key}" data-id="${l.id}" ${has?'style="opacity:.5"':""}>${l.groupId?"◉":"☰"} ${esc(l.name)}${has?" ✓":""}</button>`; }).join("")
+        + `<div class="mh" style="text-transform:none">Lists where you're a viewer aren't shown.</div>`);
+      return; }
+    case "add-to": { const l = listById(id);
+      if(l.items.some(it=>it.key===key)){ toast(`Already on ${l.name}`); closeMenu(); return; }
+      l.items.unshift({key, by:"You"}); log(`added ${T(key).title} to ${l.name}`); toast(`Added to ${l.name} (${l.items.length} titles)`); break; }
+    case "remove-item": { const l = listById(el.dataset.list); l.items = l.items.filter(it=>it.key!==key); log(`removed ${T(key).title} from ${l.name}`); toast(`Removed from ${l.name}`); break; }
+    case "toggle-list": S.openList = S.openList===id ? null : id; break;
+    case "toggle-group": S.openGroup = S.openGroup===id ? null : id; log(`${S.openGroup?"expanded":"collapsed"} group ${id}`); break;
+    case "fr-accept": { const r = S.requestsIn.find(x=>x.id===id); S.requestsIn = S.requestsIn.filter(x=>x.id!==id);
+      S.friends.push({id:r.id, name:r.name, watching:r.watching, completed:r.completed}); log(`accepted friend request from ${r.name}`); toast(`You and ${r.name} are now friends`); break; }
+    case "fr-decline": { const r = S.requestsIn.find(x=>x.id===id); S.requestsIn = S.requestsIn.filter(x=>x.id!==id); log(`declined ${r.name} (request row deleted)`); toast("Request declined"); break; }
+    case "inv-accept": { const i = S.invites.find(x=>x.id===id); S.invites = S.invites.filter(x=>x.id!==id);
+      S.groups.push(i.group); S.lists.push(i.list); log(`joined group ${i.group.name}`); toast(`Joined ${i.group.name}`); break; }
+    case "inv-decline": { const i = S.invites.find(x=>x.id===id); S.invites = S.invites.filter(x=>x.id!==id); log(`declined invite to ${i.group.name}`); toast("Invite declined"); break; }
+    case "account":
+      openMenu(el, `<div class="mh">${esc(S.me.name)}</div><button data-act="stub" data-msg="Would open: /accounts/profile/">Profile & settings</button>
+        <button data-act="stub" data-msg="Would POST to /accounts/logout/ (logout is POST-only)" style="color:var(--dropped)">Log out</button>`); return;
+    case "stub": log(el.dataset.msg); toast(el.dataset.msg); closeMenu(); renderState(); return;
+  }
+  if(inMenu || act!=="status-menu") closeMenu();
+  render();
+});
+function ratingMenu(key){ const cur = S.entries[key]?.rating;
+  return `<div class="mh">Rate ${esc(T(key).title)}</div><div class="ratings">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="${cur===n?"on":""}" data-act="set-rating" data-key="${key}" data-val="${n}">${n}</button>`).join("")}</div>
+    ${cur?`<button data-act="set-rating" data-key="${key}" data-val="0">Clear rating</button>`:""}`; }
+
+const app = document.getElementById("app");
+render();
+</script>
+</body>
+</html>
