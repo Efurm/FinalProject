@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render
 
-from core.dashboard import friends_card_context
+from core.dashboard import friends_card_context, lists_card_context
 from tracking.models import WatchEntry
 from tracking.views import my_titles_context
 
@@ -29,6 +29,7 @@ def home(request):
         # The My titles card: same tabs and table as the My Titles page, without changing the address bar.
         **my_titles_context(request.user, WatchEntry.Status.WATCHING, embedded=True),
         **friends_card_context(request.user),
+        **lists_card_context(request.user),
     }
     return render(request, "core/dashboard.html", context)
 

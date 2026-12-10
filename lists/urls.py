@@ -11,7 +11,13 @@ urlpatterns = [
     path("lists/<int:pk>/edit/", views.edit, name="edit"),
     path("lists/<int:pk>/delete/", views.delete, name="delete"),
     path("lists/<int:pk>/items/", views.add_item, name="add_item"),
+    path("lists/<int:pk>/members/", views.add_member, name="add_member"),
+    path("lists/<int:pk>/members/<int:user_pk>/role/", views.change_role, name="change_role"),
+    path("lists/<int:pk>/members/<int:user_pk>/remove/", views.remove_member, name="remove_member"),
+    path("lists/<int:pk>/leave/", views.leave, name="leave"),
+    path("lists/<int:pk>/visibility/", views.visibility, name="visibility"),
     path("lists/<int:pk>/items/<int:item_pk>/remove/", views.remove_item, name="remove_item"),
+    path("lists/<int:pk>/items/<int:item_pk>/note/", views.edit_note, name="edit_note"),
     # <media_type> is limited to movie or tv; anything else doesn't match (404).
     re_path(r"^lists/menu/(?P<media_type>movie|tv)/(?P<tmdb_id>[0-9]+)/$", views.add_menu, name="add_menu"),
 ]

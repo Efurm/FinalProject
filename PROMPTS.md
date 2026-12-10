@@ -680,3 +680,61 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Coverage gaps:** `can_view_list` (unused until Phase 9) and the 403 branches (unreachable while only owners can see lists) were covered with direct and patched tests.
   - **Two browser-script quirks:** a pattern lost its backslash, causing a "JS ERROR" in a print line only; and a "starts with Pearl" match picked *Pearl Jam: Imola 2022*. Neither affected the app.
 - **Commit:** "Add personal watch lists with add-to-list menu" (approved by the user)
+
+## Session 20: 2026-12-10: Phase 9, list collaboration, roles and visibility
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 9 of `IMPLEMENTATION_PLAN.md`: members and roles, visibility, leaving, notes, read-only viewers, the dashboard Collaborative lists card, and lists on profiles.
+- **Prompt:** The user approved starting Phase 9 ("i approve"), then the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **The permission matrix:** `can_view_list`, `can_edit_list`, `can_manage_list` and `visible_lists_for`, for 3 visibilities × 5 viewer types (owner, editor, viewer, a friend who isn't a member, a stranger).
+    2. **`add_member`:** a friend is added with a role; a non-friend (crafted request) gets 400; adding an existing member gives "X is already a member" and leaves the role unchanged.
+    3. **Viewers are read-only:** the page shows "You're a viewer (read only)"; adding, removing and editing notes all return 403; nothing changes; and the list isn't in the viewer's "+ List" menu.
+  - **Built:**
+    - `core/permissions.py`: roles from `ListMembership`, visibility rules, and members keeping access after an unfriend;
+    - all list writes follow "can't see → 404, can't edit → 403";
+    - the owner-only members section (add a friend with a role, change role, remove), plus the `change_role` and `remove_member` endpoints. The owner can't be demoted or removed;
+    - `leave` (non-owners; the owner gets 400; an htmx redirect to Lists) and `visibility` (owner only, a selector that saves on change);
+    - notes (inline form for owners and editors that swaps the row; read-only text for viewers);
+    - the Lists page split into My lists / Shared with me, with visibility and role tags;
+    - the dashboard Collaborative lists card (`core/dashboard.py` and `lists_card.html`), whose `<details>` cards expand in place through `hx-get` of the list's preview fragment (htmx-aware `detail`, with `Vary`);
+    - a lists section on profiles, filtered by `visible_lists_for`.
+  - **Tests:** 228 in total, all passing, including when run with networking cut off. Phase 9 adds:
+    - a view-level status-code matrix for 3 visibilities × 6 viewer types (including anonymous);
+    - access kept after an unfriend;
+    - member management (role change, remove, the owner protected, roles validated, only the owner manages, the section offers only non-member friends);
+    - leave (editor yes, owner 400, non-htmx redirect, non-member 404);
+    - visibility (owner, invalid value, editor 403);
+    - notes (editor saves and gets the row back, 200-character cap, viewer read-only with "added by");
+    - the index split;
+    - the dashboard card and preview;
+    - profile lists by viewer;
+    - the duplicate-member safety net.
+
+    Application code coverage is 100%.
+  - **Multi-user browser check** (real TMDB token, five headless Chrome sessions driven by a throwaway DevTools script):
+    - Maya added Priya as editor and Sam as viewer through the form;
+    - Priya added *Chainsaw Man* from search and saved a note;
+    - Sam saw read-only, with no edit controls and the list absent from his "+ List" menu;
+    - Maya switched to Friends: Leo (friend, not a member) could open it and Hana (stranger) got 404;
+    - Priya left, and her Shared with me section emptied;
+    - Maya's dashboard card expanded to show the item.
+
+    The test data was deleted afterwards.
+- **Files created or modified:**
+  - Created: `lists/tests/test_permissions.py`, `lists/tests/test_members.py`, `templates/core/partials/lists_card.html`.
+  - Modified: `core/permissions.py`, `core/dashboard.py`, `core/views.py`, `lists/views.py`, `lists/urls.py`, `templates/lists/detail.html`, `templates/lists/index.html`, `templates/accounts/profile.html`, `templates/core/dashboard.html`, `accounts/views.py`, `catalog/tests/test_detail.py`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **The members section is shown only to the owner,** as planned. Other members see the owner's name and their own read-only status.
+  - **The visibility selector saves when changed** (htmx `hx-trigger="change"`).
+  - **The dashboard card's preview reuses the list's own URL:** an htmx request gets the compact preview, a normal request the full page.
+  - **`lists/forms.py` wasn't changed:** member roles and visibility are single selects validated in the views.
+- **Problems encountered and solutions:**
+  - **Stray network request:** the test output showed a stray real-TMDB request, `TMDB /configuration failed: LocalProtocolError`. Its source was the Phase 5 `StoredTitleRefreshTests`, which hadn't patched `get_configuration`. A one-line setup patch was added; the assertions were unchanged, and the only remaining log lines are from deliberately mocked failures.
+  - **Out-of-scope shortcut:** I wrote a forward-looking `hasattr(WatchList, "group")` check for Phase 10 into the index; it was removed.
+  - **Unsupported template syntax:** escaped quotes inside a `{% with %}` string were replaced with plain wording.
+  - **Repeated escaping slip:** the viewer-note test first expected an escaped apostrophe in literal template text, and was fixed before approval.
+  - **Coverage gap:** the `add_member` duplicate safety net was uncovered, and was covered with a patched pre-check test.
+  - **Note:** with `DEBUG` on, the 404 page is Django's detailed development page.
+- **Commit:** "Add list collaboration, roles, visibility, and notes" (approved by the user)

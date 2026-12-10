@@ -317,3 +317,21 @@ main > .card + .card { margin-top: 16px; }
 .icon-btn { width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--muted); }
 .icon-btn:hover { background: var(--surface2); color: var(--dropped); }
 .danger-btn { color: var(--dropped); }
+
+/* --- List collaboration ---------------------------------------------------- */
+.note-form { display: flex; gap: 6px; margin-top: 6px; max-width: 420px; }
+.note-form input { flex: 1; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; margin-top: 4px; font-style: italic; }
+select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.tag.role-owner { color: #c9b8ff; }
+.tag.role-editor { color: #9fd3ff; }
+#lists-card h2 .push-right { margin-left: auto; }
+.list-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.list-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); }
+.list-card[open] { grid-column: span 2; }
+.list-card summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.list-card summary::-webkit-details-marker { display: none; }
+.list-card .preview { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.stack { display: flex; }
+.mini-avatar { width: 22px; height: 22px; font-size: 9px; border: 2px solid var(--surface); margin-left: -6px; }
+.stack .mini-avatar:first-child { margin-left: 0; }

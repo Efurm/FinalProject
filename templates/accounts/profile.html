@@ -49,6 +49,17 @@
   </section>
 {% endif %}
 
+{% if visible_lists %}
+  <section class="card" id="profile-lists">
+    <h2>{% if relationship == "self" %}Your lists{% else %}{{ owner.username }}'s lists{% endif %}</h2>
+    {% for watchlist in visible_lists %}
+      <a class="row-item list-link" href="{% url 'lists:detail' watchlist.pk %}">
+        <span class="grow"><b>{{ watchlist.name }}</b></span><span class="tag">{{ watchlist.get_visibility_display }}</span>
+      </a>
+    {% endfor %}
+  </section>
+{% endif %}
+
 {% if can_see %}
   {% if in_common is not None %}
     <section class="card" id="in-common">

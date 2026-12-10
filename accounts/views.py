@@ -4,7 +4,7 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from core.permissions import can_see_activity
+from core.permissions import can_see_activity, visible_lists_for
 from friends import selectors
 from tracking.models import WatchEntry
 
@@ -30,7 +30,9 @@ def profile_context(viewer, owner):
     """What `viewer` may see on `owner`'s profile, decided by can_see_activity (PRD stories 11-14)."""
     state, friend_request = selectors.relationship(viewer, owner)
     context = {"owner": owner, "relationship": state, "friend_request": friend_request,
-               "can_see": can_see_activity(viewer, owner)}
+               "can_see": can_see_activity(viewer, owner),
+               # Lists are governed by each list's own visibility, not the activity setting.
+               "visible_lists": visible_lists_for(viewer).filter(owner=owner).order_by("name")}
     if context["can_see"]:
         entries = (
             WatchEntry.objects.filter(user=owner).select_related("media_item").order_by("-updated_at")

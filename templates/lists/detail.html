@@ -6,37 +6,121 @@
 {# The item count. Sent out-of-band after an item is removed. #}
 {% partialdef count %}<span id="list-count" class="muted"{% if oob %} hx-swap-oob="true"{% endif %}>{{ item_count }} title{{ item_count|pluralize }}</span>{% endpartialdef %}
 
+{# One item: title, who added it, the note (editable for owners and editors), your status. #}
+{% partialdef item_row %}
+  <tr class="list-row">
+    <td class="poster-cell"><img class="poster" src="{{ item.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
+    <td>
+      <a class="title-link" href="{% url 'catalog:detail' item.media_item.media_type item.media_item.tmdb_id %}"><b>{{ item.media_item.title }}</b></a><br>
+      <span class="faint small">added by {% if item.added_by %}{{ item.added_by.username }}{% else %}a deleted user{% endif %}</span>
+      {% if can_edit %}
+        <form class="note-form" hx-post="{% url 'lists:edit_note' watchlist.pk item.pk %}" hx-target="closest tr" hx-swap="outerHTML">
+          <input type="text" name="note" maxlength="200" value="{{ item.note }}" placeholder="Add a note…" aria-label="Note for {{ item.media_item.title }}">
+          <button type="submit" class="btn small">Save</button>
+        </form>
+      {% elif item.note %}
+        <div class="note">“{{ item.note }}”</div>
+      {% endif %}
+    </td>
+    <td>{% include "core/partials/status_pill.html" with media_type=item.media_item.media_type tmdb_id=item.media_item.tmdb_id status=item.my_entry.status rating=item.my_entry.rating %}</td>
+    <td class="row-actions">
+      {% if can_edit %}
+        <button class="icon-btn" title="Remove from list" aria-label="Remove {{ item.media_item.title }} from list"
+                hx-post="{% url 'lists:remove_item' watchlist.pk item.pk %}" hx-target="closest tr" hx-swap="outerHTML">✕</button>
+      {% endif %}
+    </td>
+  </tr>
+{% endpartialdef %}
+
+{# Compact item list for the dashboard card when it expands. #}
+{% partialdef preview %}
+  {% for item in items|slice:":6" %}
+    <div class="row-item">
+      <img class="poster" src="{{ item.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy">
+      <a class="grow ellipsis title-link" href="{% url 'catalog:detail' item.media_item.media_type item.media_item.tmdb_id %}">{{ item.media_item.title }}</a>
+      <span class="faint small">{% if item.added_by %}{{ item.added_by.username }}{% else %}a deleted user{% endif %}</span>
+    </div>
+  {% empty %}
+    <p class="empty small">No titles yet.</p>
+  {% endfor %}
+  <a class="see-all" href="{% url 'lists:detail' watchlist.pk %}">Open list</a>
+{% endpartialdef %}
+
+{# Visibility selector (owner only, PRD story 49). #}
+{% partialdef visibility %}
+  <form id="visibility-form" class="inline-form" hx-post="{% url 'lists:visibility' watchlist.pk %}" hx-trigger="change" hx-target="this" hx-swap="outerHTML">
+    <label class="muted small" for="visibility-select">Who can see it</label>
+    <select id="visibility-select" name="visibility">
+      {% for value, label in visibility_choices %}<option value="{{ value }}"{% if value == watchlist.visibility %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if visibility_saved %}<span class="faint small" role="status">Saved</span>{% endif %}
+  </form>
+{% endpartialdef %}
+
+{# Members (owner only): add friends as editors or viewers, change roles, remove (PRD stories 50-51). #}
+{% partialdef members %}
+  <section class="card" id="list-members">
+    <h2>Members</h2>
+    {% if members_message %}<p class="notice small" role="status">{{ members_message }}</p>{% endif %}
+    {% for membership in memberships %}
+      <div class="row-item">
+        <span class="avatar small-avatar" aria-hidden="true">{{ membership.user.username|slice:":2"|upper }}</span>
+        <a class="grow title-link" href="{% url 'accounts:profile' membership.user.username %}">{{ membership.user.username }}</a>
+        {% if membership.role == "owner" %}
+          <span class="tag role-owner">Owner</span>
+        {% else %}
+          <form hx-post="{% url 'lists:change_role' watchlist.pk membership.user.pk %}" hx-trigger="change" hx-target="#list-members" hx-swap="outerHTML">
+            <select name="role" aria-label="Role for {{ membership.user.username }}">
+              {% for value, label in member_roles %}<option value="{{ value }}"{% if value == membership.role %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </form>
+          <button class="btn small" hx-post="{% url 'lists:remove_member' watchlist.pk membership.user.pk %}" hx-target="#list-members" hx-swap="outerHTML"
+                  hx-confirm="Remove {{ membership.user.username }} from this list?">Remove</button>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {% if addable_friends %}
+      <form class="inline-form" hx-post="{% url 'lists:add_member' watchlist.pk %}" hx-target="#list-members" hx-swap="outerHTML">
+        <select name="user" aria-label="Friend to add">
+          {% for friend in addable_friends %}<option value="{{ friend.pk }}">{{ friend.username }}</option>{% endfor %}
+        </select>
+        <select name="role" aria-label="Role">
+          {% for value, label in member_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn small primary">Add</button>
+      </form>
+    {% else %}
+      <p class="faint small">All your friends are already members. You can only add friends.</p>
+    {% endif %}
+  </section>
+{% endpartialdef %}
+
 {% block content %}
 <section class="card">
   <div class="row list-head">
     <div class="grow">
       <h1 class="page-title">{{ watchlist.name }}</h1>
       {% partial count %} <span class="tag">{{ watchlist.get_visibility_display }}</span>
+      <span class="faint small">· owned by {{ watchlist.owner.username }}</span>
     </div>
     {% if can_manage %}
+      {% partial visibility %}
       <a class="btn small" href="{% url 'lists:edit' watchlist.pk %}">Rename</a>
       <button class="btn small danger-btn" hx-post="{% url 'lists:delete' watchlist.pk %}"
               hx-confirm="Delete the list &quot;{{ watchlist.name }}&quot;? This can't be undone.">Delete</button>
+    {% elif is_member %}
+      <button class="btn small" hx-post="{% url 'lists:leave' watchlist.pk %}"
+              hx-confirm="Leave &quot;{{ watchlist.name }}&quot;?">Leave list</button>
     {% endif %}
   </div>
 
+  {% if not can_edit %}<p class="notice small">You're a viewer (read only).</p>{% endif %}
   <table class="table">
-    {% for item in items %}
-      <tr class="list-row">
-        <td class="poster-cell"><img class="poster" src="{{ item.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
-        <td><a class="title-link" href="{% url 'catalog:detail' item.media_item.media_type item.media_item.tmdb_id %}"><b>{{ item.media_item.title }}</b></a><br>
-          <span class="faint small">added by {% if item.added_by %}{{ item.added_by.username }}{% else %}a deleted user{% endif %}</span></td>
-        <td>{% include "core/partials/status_pill.html" with media_type=item.media_item.media_type tmdb_id=item.media_item.tmdb_id status=item.my_entry.status rating=item.my_entry.rating %}</td>
-        <td class="row-actions">
-          {% if can_edit %}
-            <button class="icon-btn" title="Remove from list" aria-label="Remove {{ item.media_item.title }} from list"
-                    hx-post="{% url 'lists:remove_item' watchlist.pk item.pk %}" hx-target="closest tr" hx-swap="outerHTML">✕</button>
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}
+    {% for item in items %}{% partial item_row %}{% empty %}
       <tr><td class="empty">No titles yet. Use the "+ List" button on any title to add it here.</td></tr>
     {% endfor %}
   </table>
 </section>
+
+{% if can_manage %}{% partial members %}{% endif %}
 {% endblock %}

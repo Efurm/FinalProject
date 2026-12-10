@@ -60,8 +60,9 @@ class StoredTitleRefreshTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
+    @patch("catalog.views.tmdb.get_configuration")  # keep the test offline
     @patch("catalog.views.tmdb.get_tv", return_value=FRESH_SHOGUN)
-    def test_copy_older_than_30_days_is_refreshed_and_recent_copy_is_left_alone(self, _get_tv):
+    def test_copy_older_than_30_days_is_refreshed_and_recent_copy_is_left_alone(self, _get_tv, _config):
         now = timezone.now()
         stale = MediaItem.objects.create(
             media_type="tv", tmdb_id=126308, title="Shogun (old name)", poster_path="/old-poster.jpg",

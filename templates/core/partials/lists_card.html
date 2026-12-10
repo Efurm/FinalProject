@@ -1,0 +1,24 @@
+{% load catalog_tags %}
+{# Dashboard Collaborative lists card (Version A). Each list expands in place to show its items. #}
+<section class="card s2" id="lists-card">
+  <h2>Collaborative lists <span class="muted">{{ list_cards|length }}</span>
+    <a class="btn small push-right" href="{% url 'lists:create' %}">+ New list</a></h2>
+  <div class="list-cards">
+    {% for card in list_cards %}
+      <details class="list-card" hx-get="{% url 'lists:detail' card.watchlist.pk %}" hx-trigger="toggle once" hx-target="find .preview">
+        <summary>
+          <div class="grow">
+            <b>{{ card.watchlist.name }}</b> <span class="faint small">· {{ card.item_count }} title{{ card.item_count|pluralize }}</span><br>
+            <span class="tag">{{ card.watchlist.get_visibility_display }}</span>
+            <span class="tag role-{{ card.role.role }}">{% if card.role.role == "owner" %}Owner{% else %}You: {{ card.role.get_role_display|lower }}{% endif %}</span>
+          </div>
+          <div class="stack">{% for member in card.members %}<span class="avatar mini-avatar" title="{{ member.username }}">{{ member.username|slice:":2"|upper }}</span>{% endfor %}</div>
+          <div class="mini-posters">{% for media in card.posters %}<img src="{{ media.poster_path|tmdb_image:'w92' }}" alt="{{ media.title }}">{% endfor %}</div>
+        </summary>
+        <div class="preview"><span class="faint small">Loading…</span></div>
+      </details>
+    {% empty %}
+      <p class="empty">No lists yet. Create one, or ask a friend to share theirs.</p>
+    {% endfor %}
+  </div>
+</section>
