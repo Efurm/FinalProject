@@ -302,3 +302,18 @@ main > .card + .card { margin-top: 16px; }
 .request-actions { margin-top: 8px; }
 .mini-posters { display: flex; gap: 3px; }
 .mini-posters img { width: 22px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--surface2); display: block; }
+
+/* --- Lists ----------------------------------------------------------------- */
+.add-menu { position: relative; flex: none; }
+.add-menu summary { list-style: none; }
+.add-menu summary::-webkit-details-marker { display: none; }
+.add-menu .menu-list { min-width: 220px; }
+.mh { font-size: 11px; color: var(--faint); padding: 6px 10px 4px; text-transform: uppercase; letter-spacing: .05em; }
+.add-result { padding: 6px 10px; margin: 0; font-size: 13px; color: var(--muted); }
+.list-link { color: inherit; }
+.list-link:hover b { color: var(--accent); }
+.list-head { margin-bottom: 8px; }
+.row-actions { text-align: right; width: 40px; }
+.icon-btn { width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--muted); }
+.icon-btn:hover { background: var(--surface2); color: var(--dropped); }
+.danger-btn { color: var(--dropped); }

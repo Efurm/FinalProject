@@ -1,0 +1,11 @@
+{# The "+ List" menu contents, loaded when the menu first opens. #}
+{% partialdef result %}<p class="add-result" role="status">{{ message }}</p>{% endpartialdef %}
+<div class="mh">Add to list</div>
+{% for watchlist in lists %}
+  <button type="button" class="menu-item" hx-post="{% url 'lists:add_item' watchlist.pk %}"
+          hx-vals='{"media_type": "{{ media_type }}", "tmdb_id": "{{ tmdb_id }}"}'
+          hx-target="closest .menu-list">☰ {{ watchlist.name }}</button>
+{% empty %}
+  <p class="add-result">You have no lists yet.</p>
+{% endfor %}
+<a class="menu-item" href="{% url 'lists:create' %}">+ New list</a>

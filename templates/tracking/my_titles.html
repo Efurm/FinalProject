@@ -23,6 +23,7 @@
       {% if entry.media_item.year %}<span class="faint">{{ entry.media_item.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" with title=entry.media_item %}</td>
     <td>{% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status rating=entry.rating pill_context="my_titles" %}</td>
     <td class="faint">{{ entry.updated_at|timesince }} ago</td>
+    <td>{% include "core/partials/add_to_list_button.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id %}</td>
   </tr>
 {% endpartialdef %}
 

@@ -1,0 +1,5 @@
+{# "+ List" button: a <details> menu whose list choices load the first time it opens. Expects media_type, tmdb_id. #}
+<details class="menu add-menu" hx-get="{% url 'lists:add_menu' media_type tmdb_id %}" hx-trigger="toggle once" hx-target="find .menu-list">
+  <summary class="btn small">+ List</summary>
+  <div class="menu-list"><span class="faint small">Loading…</span></div>
+</details>

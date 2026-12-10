@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "catalog",
     "core",
     "friends",
+    "lists",
     "tracking",
 ]
 

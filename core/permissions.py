@@ -14,3 +14,33 @@ def can_see_activity(viewer, owner):
     if owner.activity_visibility != owner.ActivityVisibility.FRIENDS:
         return False
     return are_friends(viewer, owner)
+
+
+# --- Watch lists (Phase 8: owner only; Phase 9 adds editors, viewers and visibility) ---
+
+def visible_lists_for(user):
+    """Lists `user` may open. Views filter with this so anything else is a 404."""
+    from lists.models import WatchList
+
+    return WatchList.objects.filter(owner=user)
+
+
+def editable_lists_for(user):
+    """Lists `user` may add titles to (shown in the "+ List" menu)."""
+    from lists.models import WatchList
+
+    return WatchList.objects.filter(owner=user)
+
+
+def can_view_list(user, watchlist):
+    return watchlist.owner_id == user.id
+
+
+def can_edit_list(user, watchlist):
+    """Add and remove titles."""
+    return watchlist.owner_id == user.id
+
+
+def can_manage_list(user, watchlist):
+    """Rename and delete (and, from Phase 9, manage members)."""
+    return watchlist.owner_id == user.id

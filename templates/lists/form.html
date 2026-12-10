@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card auth-card">
+  <h1>{% if form.instance.pk %}Rename list{% else %}New list{% endif %}</h1>
+  <form method="post" class="form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+    <button type="submit" class="btn primary">Save</button>
+  </form>
+</section>
+{% endblock %}

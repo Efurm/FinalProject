@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+
+{% block title %}{{ watchlist.name }} · Watchparty{% endblock %}
+
+{# The item count. Sent out-of-band after an item is removed. #}
+{% partialdef count %}<span id="list-count" class="muted"{% if oob %} hx-swap-oob="true"{% endif %}>{{ item_count }} title{{ item_count|pluralize }}</span>{% endpartialdef %}
+
+{% block content %}
+<section class="card">
+  <div class="row list-head">
+    <div class="grow">
+      <h1 class="page-title">{{ watchlist.name }}</h1>
+      {% partial count %} <span class="tag">{{ watchlist.get_visibility_display }}</span>
+    </div>
+    {% if can_manage %}
+      <a class="btn small" href="{% url 'lists:edit' watchlist.pk %}">Rename</a>
+      <button class="btn small danger-btn" hx-post="{% url 'lists:delete' watchlist.pk %}"
+              hx-confirm="Delete the list &quot;{{ watchlist.name }}&quot;? This can't be undone.">Delete</button>
+    {% endif %}
+  </div>
+
+  <table class="table">
+    {% for item in items %}
+      <tr class="list-row">
+        <td class="poster-cell"><img class="poster" src="{{ item.media_item.poster_path|tmdb_image:'w92' }}" alt="" loading="lazy"></td>
+        <td><a class="title-link" href="{% url 'catalog:detail' item.media_item.media_type item.media_item.tmdb_id %}"><b>{{ item.media_item.title }}</b></a><br>
+          <span class="faint small">added by {% if item.added_by %}{{ item.added_by.username }}{% else %}a deleted user{% endif %}</span></td>
+        <td>{% include "core/partials/status_pill.html" with media_type=item.media_item.media_type tmdb_id=item.media_item.tmdb_id status=item.my_entry.status rating=item.my_entry.rating %}</td>
+        <td class="row-actions">
+          {% if can_edit %}
+            <button class="icon-btn" title="Remove from list" aria-label="Remove {{ item.media_item.title }} from list"
+                    hx-post="{% url 'lists:remove_item' watchlist.pk item.pk %}" hx-target="closest tr" hx-swap="outerHTML">✕</button>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td class="empty">No titles yet. Use the "+ List" button on any title to add it here.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

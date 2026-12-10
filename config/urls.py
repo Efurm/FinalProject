@@ -7,5 +7,6 @@ urlpatterns = [
     path("", include("catalog.urls")),
     path("", include("tracking.urls")),
     path("", include("friends.urls")),
+    path("", include("lists.urls")),
     path("", include("core.urls")),
 ]

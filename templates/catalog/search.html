@@ -12,6 +12,7 @@
       {% if title.year %}<span class="faint">{{ title.year }}</span> · {% endif %}{% include "core/partials/type_tag.html" %}
     </div>
     {% include "core/partials/status_pill.html" with media_type=title.media_type tmdb_id=title.tmdb_id status=title.status rating=title.rating %}
+    {% include "core/partials/add_to_list_button.html" with media_type=title.media_type tmdb_id=title.tmdb_id %}
   </div>
 {% endpartialdef %}
 

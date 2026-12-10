@@ -626,3 +626,57 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **Repeated escaping slip:** behavior 2's test again expected an escaped apostrophe in literal template text; a mechanical fix was made with the user's approval.
   - **A browser-script bug:** the script's text-cleanup pattern lost its backslash, so the printed output dropped the letter "s." This was display only; the screenshots and tests confirm the page text.
 - **Commit:** "Add profile pages, privacy setting, and dashboard friends card" (approved by the user)
+
+## Session 19: 2026-12-10: Phase 8, personal watch lists
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 8 of `IMPLEMENTATION_PLAN.md`: watch lists, the "+ List" menu, removing items, and rename and delete.
+- **Prompt:** `/implement phase 8 and update PROMPTS.md`. The user approved the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **Database rules:** list names are unique per owner ignoring capitals (another owner may reuse a name), and a title appears once per list. These are in the regenerated `lists 0001` migration, which hadn't been applied or committed.
+    2. **Create:** creating a list also creates its owner membership in one transaction, and a duplicate name shows "You already have a list with that name" with no second list. The RED run failed first on the missing membership.
+    3. **`add_item`:** the item is created with `added_by`, the reply is "Added to Horror Month (1 title)", and a second add says "Already on this list" with still one row. The pre-check is backed by catching `IntegrityError`.
+  - **Built:**
+    - **Models and permissions:** the `lists` app (`WatchList`, `ListMembership`, `ListItem`); `core/permissions.py` gains `visible_lists_for`, `editable_lists_for`, `can_view_list`, `can_edit_list` and `can_manage_list` (owner only for now).
+    - **Pages:**
+      - the index with item counts;
+      - create and rename (one form);
+      - the detail page (poster, title link, "added by" or "a deleted user", your status pill, remove ✕);
+      - delete (`hx-confirm`, then `HttpResponseClientRedirect` to the index);
+      - remove item (the row is replaced by nothing, and the count updates out-of-band).
+    - **The "+ List" button:** a `<details>` menu that loads your lists on first open (`hx-trigger="toggle once"`), on search rows, Browse cards, the detail page, My Titles rows and dashboard Continue watching cards. A brand-new title when TMDB is down gives a friendly message; a bad title gives 400.
+    - **Other:** the Lists sidebar link and admin pages.
+  - **Tests:** 209 in total, all passing, including when run with networking cut off. Phase 8 adds:
+    - the membership rule and the list label;
+    - the index (only your own lists, with counts);
+    - create redirect; detail contents; "a deleted user"; rename (unique, keeping the same name, changing it); delete (`HX-Redirect` and a normal redirect, with items removed);
+    - remove with the out-of-band count;
+    - other users' lists giving 404 on every action;
+    - POST-only and login;
+    - the sidebar link;
+    - the menu (only your own lists, the no-lists message); fetching a new title; TMDB down; invalid input 400; the duplicate safety net;
+    - the button on all five pages;
+    - the three permission functions, and the 403 wiring (patched) for Phase 9.
+
+    Application code coverage is 100%.
+  - **Live check** with the real token, in headless Chrome driven by a throwaway DevTools script:
+    - created "Horror Month"; "horror month" showed the error;
+    - from the search dropdown, "+ List" added *Godzilla Minus One* (1 title) and a second title (2 titles), and adding *Godzilla* again said "Already on this list";
+    - the list page showed both titles with "added by"; removing one updated the count to "1 title";
+    - renamed it to "Spooky Season";
+    - deleting it (with a confirmation) returned to an empty Lists page.
+
+    The temporary user was deleted afterwards.
+- **Files created or modified:**
+  - Created: `lists/` (`apps.py`, `models.py`, `forms.py`, `views.py`, `urls.py`, `admin.py`, `migrations/0001_initial.py`, `tests/test_models.py`, `tests/test_views.py`), `templates/lists/index.html`, `form.html`, `detail.html`, `add_menu.html`, `templates/core/partials/add_to_list_button.html`.
+  - Modified: `core/permissions.py`, `core/tests/test_permissions.py`, `config/settings.py`, `config/urls.py`, `templates/base.html`, `templates/catalog/search.html`, `templates/catalog/browse.html`, `templates/catalog/detail.html`, `templates/tracking/my_titles.html`, `templates/core/dashboard.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **Removing an item** swaps its row for an empty response plus the out-of-band count, rather than `hx-swap="delete"`, matching the My Titles approach from Phase 3.
+  - **The "+ List" menu** loads lazily on first open, so pages with many titles don't fetch every menu.
+  - **On the dashboard's Continue watching cards,** "+ List" replaced the small "N minutes ago" label to keep the cards compact.
+- **Problems encountered and solutions:**
+  - **Imports in the middle of a test file:** imports appended mid-file were moved to the top.
+  - **Coverage gaps:** `can_view_list` (unused until Phase 9) and the 403 branches (unreachable while only owners can see lists) were covered with direct and patched tests.
+  - **Two browser-script quirks:** a pattern lost its backslash, causing a "JS ERROR" in a print line only; and a "starts with Pearl" match picked *Pearl Jam: Imola 2022*. Neither affected the app.
+- **Commit:** "Add personal watch lists with add-to-list menu" (approved by the user)

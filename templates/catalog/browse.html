@@ -32,7 +32,8 @@
           </a>
           <a class="poster-title" href="{% url 'catalog:detail' title.media_type title.tmdb_id %}">{{ title.title }}</a>
           <div class="faint small">{% if title.year %}{{ title.year }} · {% endif %}{% include "core/partials/type_tag.html" %}</div>
-          {% include "core/partials/status_pill.html" with media_type=title.media_type tmdb_id=title.tmdb_id status=title.status rating=title.rating %}
+          <div class="row">{% include "core/partials/status_pill.html" with media_type=title.media_type tmdb_id=title.tmdb_id status=title.status rating=title.rating %}
+          {% include "core/partials/add_to_list_button.html" with media_type=title.media_type tmdb_id=title.tmdb_id %}</div>
         </div>
       {% empty %}
         <p class="empty">Nothing to show here right now.</p>

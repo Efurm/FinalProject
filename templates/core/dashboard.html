@@ -18,7 +18,7 @@
               <a class="cw-title" href="{% url 'catalog:detail' entry.media_item.media_type entry.media_item.tmdb_id %}" title="{{ entry.media_item.title }}">{{ entry.media_item.title }}</a>
               <div class="row">
                 {% include "core/partials/status_pill.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id status=entry.status rating=entry.rating %}
-                <span class="faint small">{{ entry.updated_at|timesince }} ago</span>
+                {% include "core/partials/add_to_list_button.html" with media_type=entry.media_item.media_type tmdb_id=entry.media_item.tmdb_id %}
               </div>
             </div>
           </div>

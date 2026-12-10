@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Lists · Watchparty{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="row"><h1 class="page-title grow">Your lists</h1><a class="btn primary" href="{% url 'lists:create' %}">+ New list</a></div>
+  {% for watchlist in lists %}
+    <a class="row-item list-link" href="{% url 'lists:detail' watchlist.pk %}">
+      <span class="grow"><b>{{ watchlist.name }}</b></span>
+      <span class="tag">{{ watchlist.get_visibility_display }}</span>
+      <span class="faint small">{{ watchlist.item_count }} title{{ watchlist.item_count|pluralize }}</span>
+    </a>
+  {% empty %}
+    <p class="empty">No lists yet. Create one, then add titles with the "+ List" button.</p>
+  {% endfor %}
+</section>
+{% endblock %}
