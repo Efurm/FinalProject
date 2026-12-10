@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Friends · Watchparty{% endblock %}
+
+{# Sidebar badge with the number of incoming requests. Sent out-of-band after each action. #}
+{% partialdef badge %}
+  <span id="friends-badge" class="badge-slot" {% if oob_badge %}hx-swap-oob="true"{% endif %}>{% if friend_request_count %}<span class="badge" title="{{ friend_request_count }} pending">{{ friend_request_count }}</span>{% endif %}</span>
+{% endpartialdef %}
+
+{# Everything on the page. Every form swaps this, so all sections stay in step. #}
+{% partialdef friends_content %}
+  <div class="grid friends-grid">
+    <section class="card" id="add-friend">
+      <h2>Add a friend</h2>
+      <p class="muted small">Type their exact username. There's no way to browse users.</p>
+      <form class="inline-form" hx-post="{% url 'friends:send' %}" hx-target="#friends-content">
+        <input type="text" name="username" required autocomplete="off" placeholder="Username" aria-label="Username">
+        <button type="submit" class="btn primary">Send request</button>
+      </form>
+      {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+    </section>
+
+    <section class="card" id="incoming-requests">
+      <h2>Friend requests {% if incoming %}<span class="badge">{{ incoming|length }}</span>{% endif %}</h2>
+      {% for friend_request in incoming %}
+        <div class="row-item">
+          <span class="avatar small-avatar" aria-hidden="true">{{ friend_request.from_user.username|slice:":2"|upper }}</span>
+          <span class="grow"><b>{{ friend_request.from_user.username }}</b> <span class="muted">wants to be friends</span></span>
+          <button class="btn small primary" hx-post="{% url 'friends:accept' friend_request.pk %}" hx-target="#friends-content">Accept</button>
+          <button class="btn small" hx-post="{% url 'friends:decline' friend_request.pk %}" hx-target="#friends-content">Decline</button>
+        </div>
+      {% empty %}
+        <p class="empty">No requests right now.</p>
+      {% endfor %}
+    </section>
+
+    <section class="card" id="outgoing-requests">
+      <h2>Sent requests</h2>
+      {% for friend_request in outgoing %}
+        <div class="row-item"><span class="grow">{{ friend_request.to_user.username }}</span><span class="faint small">pending</span></div>
+      {% empty %}
+        <p class="empty">No pending requests.</p>
+      {% endfor %}
+    </section>
+
+    <section class="card s3" id="friends-list">
+      <h2>Your friends <span class="muted">{{ friends|length }}</span></h2>
+      {% for friend in friends %}
+        <div class="row-item">
+          <span class="avatar small-avatar" aria-hidden="true">{{ friend.username|slice:":2"|upper }}</span>
+          <span class="grow"><b>{{ friend.username }}</b></span>
+          <button class="btn small" hx-post="{% url 'friends:unfriend' friend.username %}" hx-target="#friends-content"
+                  hx-confirm="Unfriend {{ friend.username }}? {{ unfriend_note }}">Unfriend</button>
+        </div>
+      {% empty %}
+        <p class="empty">No friends yet. Add someone by their username.</p>
+      {% endfor %}
+    </section>
+  </div>
+  {% if oob_badge %}{% partial badge %}{% endif %}
+{% endpartialdef %}
+
+{% block content %}
+<h1 class="page-title">Friends</h1>
+<div id="friends-content">{% partial friends_content %}</div>
+{% endblock %}

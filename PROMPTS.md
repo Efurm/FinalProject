@@ -538,3 +538,48 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **`timedelta` import:** a test used `timezone.timedelta`, and was changed to import `datetime.timedelta` directly.
   - **Wrong test expectations (repeated mistake):** two tests again expected `&amp;` in literal template URLs, and were corrected.
 - **Commit:** "Add title detail page, outage fallbacks, and Browse with Anime tab" (approved by the user)
+
+## Session 17: 2026-12-10: Phase 6, friend requests and friendships
+
+- **Claude skills used:** `/implement` (with the `CLAUDE.md` adjustments: Django's test runner, no ruff, no push), which delegates to `tdd`.
+- **Purpose:** Implement Phase 6 of `IMPLEMENTATION_PLAN.md`: friend requests, friendships, the Friends page and the sidebar badge.
+- **Prompt:** `/implement phase 6 and update PROMPTS.md`. The user approved the three TDD behaviors and each test.
+- **Work completed:**
+  - **TDD.** Each behavior went red → green with the user's approval:
+    1. **Database rules:** a request to yourself and a duplicate pair in either direction both raise `IntegrityError`. These are `CheckConstraint` and `UniqueConstraint(Least, Greatest)`, in the regenerated `friends 0001` migration, which hadn't been applied or committed.
+    2. **Crossed requests:** sending to someone who already asked you accepts their request (still one row, now accepted), and the username is matched ignoring capitals.
+    3. **Accept and decline:** only the recipient can act (404 for the sender and outsiders), and declining deletes the row so a new request can follow. The RED run also showed one knock-on error, caused by the missing check letting the sender delete the row; it went away with the fix.
+  - **Built:**
+    - `friends/selectors.py`: `friends_of`, `are_friends` and incoming/outgoing request lists;
+    - `send`, with every message in the plan's table;
+    - `accept` and `decline`;
+    - `unfriend`: from either side, 404 if you aren't friends, an `hx-confirm` dialog and a message with the shared-lists note;
+    - the Friends page: add by exact username (no user browsing), incoming requests, sent requests and your friends. Every action swaps the page content and updates the sidebar badge out-of-band;
+    - the `core.context_processors.nav_counts` context processor for the badge on every page;
+    - the Friends sidebar link and an admin page.
+  - **Tests:** 161 in total, all passing, including when run with networking cut off. Phase 6 adds:
+    - each send message, including that a partial username doesn't match;
+    - accept, and that an accepted request can't be declined;
+    - unfriend (either side, only that friendship, can't remove a pending request this way, re-requesting afterwards, the confirm text);
+    - the page sections, the out-of-band badge and that no strangers are listed;
+    - the badge on every page (and not for the sender);
+    - POST-only writes and the login requirement;
+    - the selectors.
+
+    Application code coverage is 100%.
+  - **Two-user browser check:** two headless Chrome instances driven by a throwaway DevTools script, logged in as MayaChen and SamOkafor.
+    - Maya sent to `SAMOKAFOR`, and Sam's badge showed 1. Sam accepted, both lists showed each other, and the badge cleared.
+    - Unfriend showed the confirm dialog with the note.
+    - Crossed requests became an immediate friendship.
+    - A misspelled name and Maya's own name each gave the right message.
+    - The test users were deleted afterwards.
+- **Files created or modified:**
+  - Created: `friends/` (`apps.py`, `models.py`, `selectors.py`, `views.py`, `urls.py`, `admin.py`, `migrations/0001_initial.py`, `tests/test_models.py`, `tests/test_views.py`, `tests/test_selectors.py`), `templates/friends/index.html`, `core/context_processors.py`.
+  - Modified: `config/settings.py` (the app and context processor), `config/urls.py`, `templates/base.html`, `static/css/watchparty.css`, `PROMPTS.md`.
+- **Important decisions:**
+  - **Every Friends action returns the whole page content,** not just one section, plus the badge out-of-band, so all four sections always stay consistent (an accept moves a person from requests to friends). The plan said each form would swap only its own section; this is a small simplification.
+  - **`forms.py` wasn't created.** The add-a-friend form is a single text field validated in the view, so a form class added nothing.
+  - **Unfriending shows a browser confirmation through htmx's `hx-confirm`,** with no custom JavaScript.
+- **Problems encountered and solutions:**
+  - **A knock-on error** during behavior 3's RED, explained above.
+- **Commit:** "Add friend requests, friendships, and Friends page" (approved by the user)

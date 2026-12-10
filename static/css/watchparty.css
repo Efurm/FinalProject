@@ -277,3 +277,15 @@ p { margin: 0 0 10px; }
 .poster-card { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .poster-card .poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: var(--surface2); display: block; }
 .poster-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Friends ---------------------------------------------------------------- */
+.badge-slot { margin-left: auto; }
+.badge-slot:empty { display: none; }
+.inline-form { display: flex; gap: 8px; margin-top: 8px; }
+.inline-form input {
+  flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; outline: none;
+}
+.inline-form input:focus { border-color: var(--accent); }
+#add-friend .notice { margin-top: 10px; }
+.small-avatar { width: 28px; height: 28px; font-size: 11px; }

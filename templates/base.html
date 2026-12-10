@@ -21,7 +21,7 @@
       <a href="{% url 'catalog:browse' %}" class="{% if current == 'catalog:browse' %}on{% endif %}"><span class="ic">▦</span>Browse</a>
       <a href="{% url 'tracking:my_titles' %}" class="{% if current == 'tracking:my_titles' %}on{% endif %}"><span class="ic">✓</span>My Titles</a>
       <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☰</span>Lists</span>
-      <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">☺</span>Friends</span>
+      <a href="{% url 'friends:index' %}" class="{% if current == 'friends:index' %}on{% endif %}"><span class="ic">☺</span>Friends{% include "friends/index.html#badge" %}</a>
       <span class="nav-soon" aria-disabled="true" title="Coming soon"><span class="ic">◉</span>Groups</span>
     </nav>
     {% endwith %}
