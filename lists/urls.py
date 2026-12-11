@@ -1,5 +1,7 @@
 from django.urls import path, re_path
 
+from catalog.tmdb import TMDB_ID_PATTERN
+
 from . import views
 
 app_name = "lists"
@@ -19,5 +21,7 @@ urlpatterns = [
     path("lists/<int:pk>/items/<int:item_pk>/remove/", views.remove_item, name="remove_item"),
     path("lists/<int:pk>/items/<int:item_pk>/note/", views.edit_note, name="edit_note"),
     # <media_type> is limited to movie or tv; anything else doesn't match (404).
-    re_path(r"^lists/menu/(?P<media_type>movie|tv)/(?P<tmdb_id>[0-9]+)/$", views.add_menu, name="add_menu"),
+    re_path(
+        rf"^lists/menu/(?P<media_type>movie|tv)/(?P<tmdb_id>{TMDB_ID_PATTERN})/$", views.add_menu, name="add_menu"
+    ),
 ]

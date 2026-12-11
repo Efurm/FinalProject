@@ -1,11 +1,13 @@
 from django.urls import path, re_path
 
+from catalog.tmdb import TMDB_ID_PATTERN
+
 from . import views
 
 app_name = "tracking"
 
 # <media_type> is limited to movie or tv; anything else doesn't match (404).
-MEDIA = r"(?P<media_type>movie|tv)/(?P<tmdb_id>[0-9]+)"
+MEDIA = rf"(?P<media_type>movie|tv)/(?P<tmdb_id>{TMDB_ID_PATTERN})"
 
 urlpatterns = [
     path("titles/", views.my_titles, name="my_titles"),

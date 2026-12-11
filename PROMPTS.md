@@ -866,3 +866,42 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - **No change for serving static files without `DEBUG`.** That would need a new package (ask first) and is out of scope for a local student project.
 - **Problems encountered and solutions:** none in the app. The walkthrough found no bugs, so no fixes or fix tests were needed.
 - **Commit:** "Add TMDB attribution, user deletion tests, and final verification" (approved by the user)
+
+## Session 24: 2026-12-10: Automated testing review
+
+- **Claude skills used:** none (a direct request).
+- **Purpose:** A complete automated testing review:
+  - run the suite, the Django system checks and the migration checks;
+  - check formatting and lint;
+  - look for missing tests in authentication, permissions, search, watched lists, friendships, shared history, collaborative lists, watch groups, API errors, form validation and duplicate prevention;
+  - fix what's appropriate, without hiding, skipping or deleting tests.
+- **Prompt:** "perform a complete automated testing review… Update PROMPTS.md."
+- **Work completed:**
+  - **Suite:** 263 tests passed offline (`HTTPS_PROXY` pointed at a dead port, no `TMDB_TOKEN`), with none failing, skipped or erroring.
+  - **Checks:** `check` was clean. `makemigrations --check` reported no changes, there were no unapplied migrations, and `migrate --plan` was empty. `check --deploy` gave only the usual local-development warnings (W004, W008, W009, W012, W016).
+  - **Lint and formatting:** ruff, flake8, black and the like aren't installed, and the project rules require asking before adding packages. The review used `compileall` with warnings as errors, `tabnanny`, and a throwaway standard-library checker in the scratchpad (unused imports, duplicate definitions that hide tests, f-strings, bare `except`, `== None`, unused variables, tests without assertions, line length, whitespace).
+  - **Missing-test review:** every listed area already had tests for its behavior, permissions and failure paths. The gap was unusual input sent straight to endpoints, plus a few form-validation edges. `core/tests/test_untrusted_input.py` adds 8 tests:
+    - non-numeric member IDs;
+    - impossibly large title IDs in every title URL;
+    - bad title IDs sent to add-to-list;
+    - blank or over-long list names;
+    - blank group names and over-long descriptions;
+    - a blank friend username;
+    - the 200-character note limit;
+    - clearing a rating.
+- **Problems discovered and fixed** (the three bugs failed their new tests first, then passed):
+  1. **A non-numeric member ID** ("abc", empty, "1.5") sent to the group invite or list add-member endpoint caused a **server error (500)**. Now it returns 400 with the existing "You can only invite/add your friends" message (`groups/views.py`, `lists/views.py`, using `isdecimal()` before the lookup).
+  2. **A 25-digit title ID** in a title URL caused a **500** when setting a status (SQLite can't store it), and on the detail page and "+ List" menu it made a pointless TMDB call. All title URLs now take at most 10 digits (`TMDB_ID_PATTERN` in `catalog/tmdb.py`, used by the catalog, tracking and lists URLs), so such URLs are 404.
+  3. **Add-to-list** accepted "²" (which `str.isdigit()` allows but `int()` rejects) and 25-digit IDs, giving a **500**. It now checks against the same pattern and returns 400 "Invalid title."
+  4. **Lint:** removed an unused `HttpResponse` import (`lists/views.py`), and added a missing assertion to `test_same_tmdb_id_for_movie_and_tv_is_allowed` (it previously passed just by not raising).
+- **Results after the fixes:** 271 tests pass offline. `check` and `makemigrations --check` are clean. Application code is still at 100% line and branch coverage, and has no lines over 119 characters.
+- **Remaining issues (not changed):**
+  - **70 test-file lines are over 119 characters.** Reformatting them is a formatting sweep, which `CLAUDE.md` asks to avoid.
+  - **No real linter or formatter in the project.** Adding ruff needs the user's approval.
+  - **Expected TMDB warnings print during four client tests.** This is harmless log output.
+  - **The `check --deploy` warnings** only matter for a real deployment.
+  - **One false positive** from the throwaway checker (the `02d` in `f"friend{i:02d}"`).
+- **Files created or modified:**
+  - Created: `core/tests/test_untrusted_input.py`.
+  - Modified: `catalog/tmdb.py`, `catalog/urls.py`, `tracking/urls.py`, `lists/urls.py`, `lists/views.py`, `groups/views.py`, `tracking/tests/test_models.py`, `PROMPTS.md`.
+- **Commit:** "Fix crashes on malformed IDs found in testing review" (approved by the user)

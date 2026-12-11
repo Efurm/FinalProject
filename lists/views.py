@@ -1,7 +1,9 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -143,7 +145,7 @@ def add_item(request, pk):
     if not can_edit_list(request.user, watchlist):
         return HttpResponseForbidden("You can't edit this list.")
     media_type, tmdb_id = request.POST.get("media_type"), request.POST.get("tmdb_id", "")
-    if media_type not in MEDIA_TYPES or not tmdb_id.isdigit():
+    if media_type not in MEDIA_TYPES or not re.fullmatch(tmdb.TMDB_ID_PATTERN, tmdb_id):
         return HttpResponseBadRequest("Invalid title.")
     try:
         media_item = get_or_create_media_item(media_type, int(tmdb_id))
@@ -181,7 +183,8 @@ def add_member(request, pk):
     role = request.POST.get("role")
     if role not in MEMBER_ROLES:
         return HttpResponseBadRequest("Role must be editor or viewer.")
-    member = User.objects.filter(pk=request.POST.get("user")).first()
+    user_id = request.POST.get("user", "")
+    member = User.objects.filter(pk=user_id).first() if user_id.isdecimal() else None
     if member is None or not are_friends(request.user, member):
         # Only friends can be added (PRD story 50); checked here, not just in the form.
         return HttpResponseBadRequest("You can only add your friends.")

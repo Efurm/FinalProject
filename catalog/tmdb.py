@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 
 ANIMATION_GENRE_ID = 16
 WATCHABLE_MEDIA_TYPES = ("movie", "tv")
+# A TMDB id as accepted from the browser: plain digits, at most 10 (real ids are far shorter).
+# Longer numbers can't be stored by SQLite, and "²" passes str.isdigit() but not int().
+TMDB_ID_PATTERN = r"[0-9]{1,10}"
 
 SEARCH_CACHE_SECONDS = 10 * 60
 DETAILS_CACHE_SECONDS = 24 * 60 * 60

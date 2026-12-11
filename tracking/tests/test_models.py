@@ -23,6 +23,7 @@ class DatabaseRuleTests(TestCase):
 
     def test_same_tmdb_id_for_movie_and_tv_is_allowed(self):
         MediaItem.objects.create(media_type="movie", tmdb_id=126308, title="Different", last_fetched_at=timezone.now())
+        self.assertEqual(MediaItem.objects.filter(tmdb_id=126308).count(), 2)
 
     def test_second_entry_for_same_user_and_title_is_rejected(self):
         WatchEntry.objects.create(user=self.user, media_item=self.item, status="watching")

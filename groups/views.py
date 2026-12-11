@@ -123,7 +123,8 @@ def invite(request, pk):
     group = get_object_or_404(WatchGroup, pk=pk, memberships__user=request.user)  # outsiders: 404
     if not is_group_admin(request.user, group):
         return HttpResponseForbidden("Only the admin can invite.")
-    friend = User.objects.filter(pk=request.POST.get("user")).first()
+    user_id = request.POST.get("user", "")
+    friend = User.objects.filter(pk=user_id).first() if user_id.isdecimal() else None
     if friend is None or not are_friends(request.user, friend):
         return HttpResponseBadRequest("You can only invite your friends.")
     if group.memberships.filter(user=friend).exists():
