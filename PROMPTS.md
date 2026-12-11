@@ -905,3 +905,37 @@ A chronological log of every AI session used to build Watchparty. **Add a new en
   - Created: `core/tests/test_untrusted_input.py`.
   - Modified: `catalog/tmdb.py`, `catalog/urls.py`, `tracking/urls.py`, `lists/urls.py`, `lists/views.py`, `groups/views.py`, `tracking/tests/test_models.py`, `PROMPTS.md`.
 - **Commit:** "Fix crashes on malformed IDs found in testing review" (approved by the user)
+
+## Session 25: 2026-12-10: README
+
+- **Claude skills used:** none (a direct request).
+- **Purpose:** Review the whole project and write `README.md`, with every command matching the real configuration and no invented commands, credentials or settings.
+- **Prompt:** "Review the entire project and create README.md…", listing the sections to include.
+- **Work completed:**
+  - Wrote `README.md` covering:
+    - the description, features and stack;
+    - prerequisites;
+    - installation (virtual environment, dependencies, environment variables, migrations, admin account, the server);
+    - tests and coverage;
+    - formatting and lint checks;
+    - sample data and accounts;
+    - limitations;
+    - an index of the project documents.
+  - **Facts checked against the project:**
+    - **Settings:** `TMDB_TOKEN`, `DJANGO_SECRET_KEY` and `DJANGO_DEBUG`; `ALLOWED_HOSTS`; SQLite; cache times in `catalog/tmdb.py`; the 30-day refresh.
+    - **Dependencies:** the pinned versions in `requirements.txt`, and Python 3.14.7 in `.venv`.
+    - **Account setup:** `createsuperuser` asks for an optional email (`REQUIRED_FIELDS`). The password validators. The Browse tab names.
+    - **Data loading:** the project has no fixtures or seed commands, so the README says so and explains how to create sample accounts through sign-up. No passwords are given.
+    - **`.env`:** the app doesn't read `.env` files (no python-dotenv), so the README says to set real environment variables.
+  - **Ran in PowerShell with the virtual environment active** (all succeeded):
+    - `compileall`;
+    - `tabnanny`;
+    - `check`;
+    - `makemigrations --check --dry-run`;
+    - `showmigrations` (0 unapplied);
+    - a single-module test run;
+    - `help createsuperuser`;
+    - a check that `coverage` is on the PATH.
+- **Corrected during the review:** the Browse tabs are All, Movies, TV and Anime (the first draft said "Trending").
+- **Files created or modified:** Created `README.md`. Modified `PROMPTS.md`.
+- **Commit:** "Add README with setup, testing and limitations" (approved by the user)
